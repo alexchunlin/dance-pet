@@ -1,0 +1,37 @@
+import Cocoa
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let options: Options
+    private var window: NSWindow!
+    private var audio: AudioSource!
+
+    init(options: Options) { self.options = options }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let defaults = UserDefaults.standard
+        let petType = PetRegistry.find(options.petID ?? defaults.string(forKey: "pet") ?? "") ?? PetRegistry.all[0]
+        audio = options.fakeBPM.map { FakeAudio(bpm: $0) } ?? SystemAudio()
+
+        let saved = defaults.double(forKey: "scale")
+        let scale = saved > 0 ? saved : 1
+        let size = NSSize(width: PetCanvas.size.width * scale, height: PetCanvas.size.height * scale)
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+
+        window = NSWindow(contentRect: NSRect(x: vf.maxX - size.width - 40, y: vf.minY + 4, width: size.width, height: size.height),
+                          styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = .floating
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+
+        let view = PetView(audio: audio, pet: petType.init())
+        view.scale = scale
+        window.contentView = view
+        window.setFrameAutosaveName("DancePetWindow")   // remembers where you dragged it
+        window.setContentSize(size)
+        window.orderFrontRegardless()
+
+        audio.start()
+    }
+}
