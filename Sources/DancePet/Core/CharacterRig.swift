@@ -8,15 +8,21 @@ struct RigLimb {
     let role: LimbRole
     let socket, restTip: CGPoint
     let upper, lower, bend, side: Double
+    let restReach: Double
+    private let restJointDepth: Double
     let transverse: Double?  // Rest offset across a lengthwise (quadruped) rig.
 
     init(_ role: LimbRole, _ x: Double, _ y: Double, _ tx: Double, _ ty: Double,
-         _ upper: Double, _ lower: Double, bend: Double, side: Double, transverse: Double? = nil) {
+         _ upper: Double, _ lower: Double, bend: Double, side: Double, transverse: Double? = nil, restJointDepth: Double = 0) {
         self.role = role
         socket = CGPoint(x: x, y: y)
         restTip = CGPoint(x: tx, y: ty)
-        self.upper = upper
-        self.lower = lower
+        // Rest lengths are measured on the sprite. A bent elbow can also
+        // project toward the viewer. The resulting 3D bone lengths stay fixed.
+        restReach = upper + lower
+        self.restJointDepth = restJointDepth
+        self.upper = hypot(upper, restJointDepth)
+        self.lower = hypot(lower, restJointDepth)
         self.bend = bend
         self.side = side
         self.transverse = transverse
@@ -32,16 +38,20 @@ struct RigLimb {
     }
 
     /// Two-bone inverse kinematics. Clamp targets to the reachable annulus.
-    func solve(socket a: CGPoint, target: CGPoint, poleProjection: Double? = nil) -> LimbPose {
+    func solve(socket a: CGPoint, target: CGPoint, poleProjection: Double? = nil, overheadReach: Double = 0) -> LimbPose {
         let dx = target.x - a.x, dy = target.y - a.y
         let length = hypot(dx, dy)
         let ux = length > 0 ? dx / length : 0, uy = length > 0 ? dy / length : -1
-        let reach = min(upper + lower, max(abs(upper - lower), length))
+        let depth = restJointDepth * (1 - overheadReach)
+        let projectedUpper = sqrt(max(0, upper * upper - depth * depth))
+        let projectedLower = sqrt(max(0, lower * lower - depth * depth))
+        let reach = min(projectedUpper + projectedLower, max(abs(projectedUpper - projectedLower), length))
         let along = reach > 0 ? (upper * upper - lower * lower + reach * reach) / (2 * reach) : 0
-        let radius = sqrt(max(0, upper * upper - along * along))
+        let radius = sqrt(max(0, projectedUpper * projectedUpper - along * along))
         let pole = min(1, max(-1, poleProjection ?? bend))
         let across = radius * pole
-        return LimbPose(limb: self, start: a, depth: radius * sqrt(max(0, 1 - pole*pole)),
+        return LimbPose(limb: self, start: a, depth: hypot(depth, radius * sqrt(max(0, 1 - pole*pole))),
+                        poleProjection: pole,
                         joint: CGPoint(x: a.x + along * ux - across * uy, y: a.y + along * uy + across * ux),
                         tip: CGPoint(x: a.x + reach * ux, y: a.y + reach * uy))
     }
@@ -51,6 +61,7 @@ struct LimbPose {
     let limb: RigLimb
     let start: CGPoint
     let depth: Double // joint distance out of the image plane; socket and tip lie in the plane
+    let poleProjection: Double
     let joint, tip: CGPoint
 }
 
@@ -61,6 +72,7 @@ struct RigPose {
     let body: BodyMovement
     var turnProjection: Double { body.ribs.frontal }
     let limbs: [LimbPose]
+    var stage = CGAffineTransform.identity
 }
 
 struct CharacterRig {
@@ -101,7 +113,15 @@ struct CharacterRig {
         let center = (motion.leftFoot.x + motion.rightFoot.x) * 0.5
         let hipY = feet.map(\.socket.y).reduce(0, +) / Double(max(1, feet.count))
         let humanoid = limbs.contains { $0.role == .hand }
-        let shift = (center*strideScale + motion.weight*0.18*awake - body.seatDepth*body.hips.lateral) * legLength
+        var shift = (center*strideScale + motion.weight*0.18*awake - body.seatDepth*body.hips.lateral) * legLength
+        if motion.pivotWeight > 0 {
+            let support = feet.filter { $0.side == motion.pivotSide }
+            if !support.isEmpty {
+                let offset = motion.pivotSide < 0 ? motion.leftFoot.x : motion.rightFoot.x
+                let pivot = support.map { $0.restFootX(in: motion)-100 + offset*($0.upper+$0.lower)*strideScale }.reduce(0,+)/Double(support.count)
+                shift += (pivot-shift)*motion.pivotWeight
+            }
+        }
         let hipWidth = humanoid ? 0.58 + 0.42*abs(body.hips.frontal) : 1
         let chestWidth = humanoid ? 0.53 + 0.47*abs(body.ribs.frontal) : 1
         var torso = CGAffineTransform(translationX: 100 + shift, y: hipY)
@@ -157,15 +177,29 @@ struct CharacterRig {
         torso.ty += drop
         let waist = CGPoint(x: 100, y: hipY).applying(torso)
         let shoulderRoll = (motion.sweep*0.10 + (motion.reference?.shoulderTilt ?? 0)*0.48 - motion.lean*0.10)*awake
-        let chest = CGAffineTransform(translationX: waist.x + body.seatDepth*body.hips.lateral*legLength*0.48,
+        let chestAxes = CGAffineTransform(translationX: waist.x + body.seatDepth*body.hips.lateral*legLength*0.48,
                                       y: waist.y - body.hipLift*legLength*0.55)
-            .rotated(by: angle + shoulderRoll - body.pitch*body.ribs.lateral)
-            .scaledBy(x: chestWidth, y: cos(body.pitch))
+            .rotated(by: angle + shoulderRoll + body.shoulderBank - body.pitch*body.ribs.lateral)
+        let chest = CGAffineTransform(a: chestWidth, b: 0, c: body.ribSlide, d: cos(body.pitch)+body.ribLift, tx: 0, ty: 0)
+            .concatenating(chestAxes)
             .translatedBy(x: -100, y: -hipY)
+        // Intersect the overhead reach of both arms to obtain one reachable clap point.
+        // The two shoulder sockets can sit at different heights during a lean.
+        let clapCenter = CGPoint(x: 100, y: hipY).applying(chest)
+        var clapY = Double.infinity
+        if motion.clapReach > 0 {
+            for limb in limbs where limb.role == .hand || limb.role == .wing {
+                let socket = socketPosition(limb).applying(limb.role == .hand ? chest : torso)
+                let dx: Double = socket.x-clapCenter.x
+                let length = limb.upper+limb.lower
+                let rise: Double = sqrt(max(0,length*length-dx*dx))
+                clapY = min(clapY, Double(socket.y)+rise-1)
+            }
+        }
         let poses = limbs.map { limb in
             let socket = socketPosition(limb).applying(limb.role == .hand ? chest : torso)
-            let length = limb.upper + limb.lower
-            let target: CGPoint
+            let length = limb.restReach
+            var target: CGPoint
             switch limb.role {
             case .foot:
                 target = footprint(limb)
@@ -182,6 +216,14 @@ struct CharacterRig {
                 target = CGPoint(x: socket.x + limb.side*length*(0.82 + 0.12*hand.x*awake)*body.ribs.frontal - 0.45*length*body.ribs.lateral,
                                  y: socket.y + length*(0.18 + awake*(hand.y*0.49 + motion.sweep*0.25 + dance.audio.hiHat*0.14)))
             }
+            if motion.clapReach > 0 && (limb.role == .hand || limb.role == .wing) {
+                let contact = motion.clapContact
+                let clap = CGPoint(x: clapCenter.x+limb.side*(1-contact)*length*0.91,
+                                   y: clapY-(1-contact)*length*0.27)
+                let blend = motion.clapReach*awake
+                target.x += (clap.x-target.x)*blend
+                target.y += (clap.y-target.y)*blend
+            }
             // Knees point partly toward the camera in a front view and across the
             // stage in profile. Swiveling around the socket-tip axis preserves 3D lengths.
             var pole = limb.bend
@@ -189,7 +231,7 @@ struct CharacterRig {
                 let authored = 0.32*limb.bend*body.hips.frontal + 0.67*body.hips.lateral
                 let walking = motion.slidingSupport ? 0.93 : 0.60*authored + 0.40*(motion.reference?.knee(side: limb.side) ?? authored)
                 let squat = 0.83*limb.side*body.hips.frontal + 0.43*body.hips.lateral
-                pole = walking + (squat-walking)*motion.hinge
+                pole = walking + (squat-walking)*motion.hinge + body.kneeSwivel
             } else if limb.role == .hand {
                 // Project a down-and-out elbow preference onto the swivel circle.
                 // A small depth component keeps it continuous as the wrist passes the hip.
@@ -199,9 +241,19 @@ struct CharacterRig {
                 let preferred = outward / hypot(outward, 0.70)
                 pole = 0.36*preferred + 0.64*(motion.reference?.elbow(side: limb.side) ?? preferred)
             }
-            return limb.solve(socket: socket, target: target, poleProjection: pole)
+            if motion.pointing > 0 && limb.role == .hand {
+                // The pointing arm foreshortens through camera depth. The other
+                // elbow stays flared to hold the temple-hand silhouette.
+                let preferred = limb.side < 0 ? 0.94 : 0.03
+                pole += (preferred-pole)*motion.pointing
+            }
+            if motion.clapReach > 0 && (limb.role == .hand || limb.role == .wing) {
+                pole += (-limb.side*0.94-pole)*motion.clapReach
+            }
+            return limb.solve(socket: socket, target: target, poleProjection: pole, overheadReach: motion.clapReach*awake)
         }
-        return RigPose(torso: torso, chest: chest, facing: facing, body: body, limbs: poses)
+        let standing = RigPose(torso: torso, chest: chest, facing: facing, body: body, limbs: poses)
+        return motion.floorwork.perform(standing)
     }
 }
 
@@ -213,6 +265,13 @@ protocol RiggedPet: Pet {
 
 extension RiggedPet {
     func draw(in g: CGContext, dance: DanceState) {
-        draw(in: g, pose: Self.rig.pose(for: dance), dance: dance)
+        let pose = Self.rig.pose(for: dance)
+        g.saveGState()
+        g.concatenate(pose.stage)
+        draw(in: g, pose: pose, dance: dance)
+        if let grip = pose.limbs.first(where: { $0.limb.side > 0 && ($0.limb.role == .hand || $0.limb.role == .wing) }) {
+            dance.motion?.lighter.draw(in: g, at: grip.tip, time: dance.time)
+        }
+        g.restoreGState()
     }
 }

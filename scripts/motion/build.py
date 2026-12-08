@@ -31,8 +31,8 @@ def calibrate(name, ref, frames):
         for j, joint in enumerate(row):
             if joint:
                 p[i, j] = joint[:2]
-    # Both lessons crop the ankles. The score supplies their lower-body controls.
-    upper_only = name in {"disco", "shimmy"}
+    # Cropped lessons use the procedural score for lower-body controls.
+    upper_only = ref.get("upperBodyOnly", False)
     required = [0, 1, 2, 3, 6, 7, 8, 9] if upper_only else list(range(12))
     valid = np.isfinite(p[:, required, 0])
     observed = valid.mean()
@@ -128,7 +128,18 @@ def calibrate(name, ref, frames):
     if name in {"runningMan", "grapevine", "hatShuffle", "kickBounce", "stepTouch"}:
         diff = features[first:end, 11]-features[first:end, 12]
         phase = int(diff.argmax() - (end-first)/beats*.5)
+    if name == "daBlocBoy":
+        # Place the first rear heel tuck at the top of the hop. This passage
+        # contains three shots from the same foot before returning to the seam.
+        one_beat = max(1, round((end-first)/beats))
+        phase = int(features[first:first+one_beat, 11].argmax() - 0.12*one_beat)
     positions = (np.arange(beats*SAMPLES_PER_BEAT)/(beats*SAMPLES_PER_BEAT)*(end-first)+phase) % (end-first)
+    if name == "worm":
+        # A prone dancer's ankle lift and trunk angle cannot be recovered from
+        # a standing weight transfer. Preserve the relative timing of all three peaks.
+        levels = np.column_stack((chest[:, 1], hips[:, 1], (p[:, 5, 1]+p[:, 11, 1])/2))
+        low, high = np.percentile(levels[first:end], [5, 95], axis=0)
+        features = np.column_stack((features, np.clip((levels-low)/np.maximum(high-low, .001), 0, 1)))
     cycle = features[first:end]
     # A short overlap removes positional discontinuities on asymmetric holds or exits.
     blend = min(3, len(cycle)//8)
@@ -145,7 +156,7 @@ def main():
     cache = Path(sys.argv[1]).resolve()
     refs = json.loads((HERE/"references.json").read_text())
     library = {}
-    audit = ["# Dancer tracking audit", "", "Source times are seconds. Coverage is the share of required joint observations above the Vision threshold in the selected passage, before filling short gaps. The disco and shimmy shots crop the feet, so their coverage uses upper-body joints. Beat counts are retiming choices for the app.", "",
+    audit = ["# Dancer tracking audit", "", "Source times are seconds. Coverage is the share of required joint observations above the Vision threshold in the selected passage, before filling short gaps. The disco, shimmy, chest-hit and sprinkler shots crop the feet, so their coverage uses upper-body joints. Beat counts are retiming choices for the app.", "",
              "| Move | Reference action and footage | Source window | Beats | Coverage |", "|---|---|---:|---:|---:|"]
     with tempfile.TemporaryDirectory() as tmp:
         tracker = Path(tmp)/"track"

@@ -23,7 +23,7 @@ final class DanceStudio: NSPanel {
     init(simulated: Bool, select: @escaping (DanceMove?) -> Void, tour: @escaping ([DanceMove]) -> Void) {
         self.selectMove = select
         self.tour = tour
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 372, height: 430),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 372, height: 500),
                    styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
         title = "Dance Studio"
         isReleasedWhenClosed = false
@@ -45,7 +45,10 @@ final class DanceStudio: NSPanel {
         body.addArrangedSubview(detail)
         let reference = NSButton(title: "Watch dancer reference ↗", target: self, action: #selector(watchReference))
         let turns = NSButton(title: "Tour turns & hips", target: self, action: #selector(tourTurns))
-        body.addArrangedSubview(NSStackView(views: [reference, turns]))
+        let isolations = NSButton(title: "Tour isolations", target: self, action: #selector(tourIsolations))
+        body.addArrangedSubview(reference)
+        body.addArrangedSubview(NSStackView(views: [turns, isolations]))
+        body.addArrangedSubview(NSButton(title: "Tour party & breaking", target: self, action: #selector(tourParty)))
         detail.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
         body.addArrangedSubview(NSTextField(labelWithString: simulated ? "Simulated audio • silent preview" : "System audio"))
         let grid = NSGridView(views: zip(meters, indicators).map { [NSTextField(labelWithString: $0.0), $0.1] })
@@ -73,6 +76,8 @@ final class DanceStudio: NSPanel {
     }
 
     @objc private func tourAll() { tour(DanceMove.allCases) }
+    @objc private func tourIsolations() { tour([.brightSpin, .chestHit, .ribSlide, .fresno, .boogalooRoll, .downLock]) }
+    @objc private func tourParty() { tour(DanceMove.partyTour) }
     @objc private func tourTurns() { tour([.brightSpin, .twerk, .bodyWave, .houseJack, .runningMan]) }
 
     func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot) {

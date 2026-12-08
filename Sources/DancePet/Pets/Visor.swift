@@ -41,7 +41,9 @@ final class Visor: RiggedPet {
         canvas.setFillColor(fabric)
         canvas.fillEllipse(in: CGRect(x: p.joint.x-radius, y: p.joint.y-radius, width: radius*2, height: radius*2))
         let hips = dance.motion?.body.hips ?? BodyBearing()
-        let direction = hips.lateral + p.limb.side*hips.frontal*0.72
+        let swivel = dance.motion?.shoeSwivel ?? 0
+        let shoe = BodyBearing(yaw: hips.yaw+swivel*1.36)
+        let direction = shoe.lateral + p.limb.side*shoe.frontal*0.72
         let heel = (p.limb.side < 0 ? dance.motion?.leftHeel : dance.motion?.rightHeel) ?? 0
         let end = CGPoint(x: p.tip.x + (foot ? direction*(11-6*heel) : (p.tip.x-p.joint.x)*0.17),
                           y: p.tip.y + (foot ? -3-7*heel : (p.tip.y-p.joint.y)*0.17))
@@ -85,14 +87,25 @@ final class Visor: RiggedPet {
         } else if ribs.aspect >= 1 {
             silhouette([(104,158),(115,156),(121,152),(114,137),(110,143)], shadow)
         }
+        c.restoreGState()
+        c.saveGState()
+        // Attach the hood at the displaced collar, but give it a rigid silhouette
+        // when the jacket stretches or shears during a chest isolation.
+        let collar = CGPoint(x: 101, y: 156).applying(pose.chest)
+        c.translateBy(x: collar.x, y: collar.y)
+        c.rotate(by: atan2(pose.chest.b, pose.chest.a))
+        c.scaleBy(x: hypot(pose.chest.a, pose.chest.b), y: 1)
+        c.translateBy(x: -101, y: -156)
+        let gaze = pose.body.head
+        mirror(gaze)
         // A hood retains its rounded depth even when the jacket turns edge-on.
-        c.translateBy(x: 101 + abs(ribs.lateral)*4, y: -d.landing*3)
-        c.scaleBy(x: 1 + 0.55*abs(ribs.lateral), y: 1)
+        c.translateBy(x: 101 + abs(gaze.lateral)*4, y: -d.landing*3)
+        c.scaleBy(x: 1 + 0.55*abs(gaze.lateral), y: 1)
         c.translateBy(x: -101, y: 0)
-        switch ribs.aspect {
+        switch gaze.aspect {
         case 0, 1:
             silhouette([(89,157),(87,180),(92,192),(111,194),(119,188),(118,165),(109,155)], white)
-            let x = Double(ribs.aspect)*5
+            let x = Double(gaze.aspect)*5
             silhouette([(94+x,182),(114+x,182),(114+x,168),(107+x,161),(97+x,165)], coral)
             c.setFillColor(ink)
             c.fill(CGRect(x: 104+x, y: 176, width: 4, height: d.isAsleep ? 1 : 3))
