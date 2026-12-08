@@ -21,6 +21,55 @@ final class BodyMovementTests: XCTestCase {
         }
     }
 
+    func testPivotFootStaysOnItsMarkWhileTheKneeGathersAndHeadSpots() {
+        var dance = Snapshots.poses[1].dance
+        dance.move = .brightSpin
+        var score = DanceScore()
+        var mark: Double?
+        var peakKnee = 0.0
+        var headOffsets = [Double]()
+        for i in 0..<120 {
+            let m = score.advance(seconds: 1/60, beat: false, interval: 0.5, state: dance)
+            dance.motion = m
+            if (34...72).contains(i) {
+                let support = Astronaut.rig.pose(for: dance).limbs.first { $0.limb.role == .foot && $0.limb.side == 1 }!
+                if let mark { XCTAssertEqual(support.tip.x, mark, accuracy: 1e-6) }
+                mark = support.tip.x
+                peakKnee = max(peakKnee, m.leftFoot.y)
+                headOffsets.append(m.body.head.yaw-m.body.ribs.yaw)
+            }
+            if i > 96 {
+                XCTAssertEqual(m.leftFoot.y + m.rightFoot.y, 0, accuracy: 1e-6)
+                XCTAssertEqual(m.flight, 0)
+            }
+        }
+        XCTAssertGreaterThan(peakKnee, 0.42)
+        XCTAssertLessThan(headOffsets.min()!, -0.5)
+        XCTAssertGreaterThan(headOffsets.max()!, 0.5)
+    }
+
+    func testChestHitAndRibSlideIsolateDifferentAxesOverPlantedFeet() {
+        for move in [DanceMove.ribSlide, .chestHit] {
+            var score = DanceScore()
+            var dance = Snapshots.poses[1].dance
+            dance.move = move
+            var maxSlide = 0.0, maxLift = 0.0
+            for _ in 0..<180 {
+                let m = score.advance(seconds: 1/60, beat: false, interval: 0.5, state: dance)
+                XCTAssertEqual(m.leftFoot, .zero)
+                XCTAssertEqual(m.rightFoot, .zero)
+                maxSlide = max(maxSlide, abs(m.body.ribSlide))
+                maxLift = max(maxLift, m.body.ribLift)
+            }
+            if move == .ribSlide {
+                XCTAssertGreaterThan(maxSlide, 0.25)
+                XCTAssertEqual(maxLift, 0)
+            } else {
+                XCTAssertGreaterThan(maxLift, 0.12)
+            }
+        }
+    }
+
     func testHipAccentsMoveTheSeatIndependentlyOverPlantedFeet() {
         var score = DanceScore()
         var dance = Snapshots.poses[1].dance

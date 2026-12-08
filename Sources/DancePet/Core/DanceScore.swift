@@ -10,8 +10,15 @@ struct DanceMotion {
     // projected width and length axes with the same contact timing as its footprint.
     var leftPawAxes = CGPoint(x: 0, y: 1), rightPawAxes = CGPoint(x: 0, y: 1)
     var leftStanceWidth = 1.0, rightStanceWidth = 1.0
+    var phraseBeat = 0.0
+    var clapReach = 0.0, clapContact = 0.0
+    var pointing = 0.0
+    var shoeSwivel = 0.0
+    var lighter = LighterGesture()
+    var floorwork = Floorwork()
     var reference: TrackedPose?
     var flight = 0.0
+    var pivotSide = 0.0, pivotWeight = 0.0
     var body = BodyMovement()
     var slidingSupport = false
     var leftHeel = 0.0, rightHeel = 0.0
@@ -23,7 +30,7 @@ private func mix(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
     CGPoint(x: a.x + (b.x-a.x)*t, y: a.y + (b.y-a.y)*t)
 }
 
-private func ease(_ t: Double) -> Double {
+func smoothstep(_ t: Double) -> Double {
     let u = min(1, max(0, t))
     return u*u*(3-2*u)
 }
@@ -33,12 +40,12 @@ private enum StepStyle {
 
     init(_ move: DanceMove) {
         switch move {
-        case .twerk, .houseJack, .runningMan, .stomp, .kickBounce, .doubleHop, .finale: self = .stomp
-        case .brightSpin, .twist, .disco: self = .pivot
-        case .chillSway, .slide, .moonwalk, .float: self = .glide
+        case .daBlocBoy, .kickout, .worm, .twerk, .houseJack, .runningMan, .stomp, .kickBounce, .doubleHop, .finale: self = .stomp
+        case .sprinkler, .toeHeel, .overheadClap, .brightSpin, .twist, .disco, .chestHit, .ribSlide, .downLock: self = .pivot
+        case .lighterSway, .chillSway, .slide, .moonwalk, .float: self = .glide
         case .hatShuffle, .shimmy, .robot: self = .shuffle
-        case .grapevine, .snareSnap, .onsetPop, .freeze: self = .cross
-        case .stepTouch, .dougie, .cabbagePatch, .bodyWave, .vocalSway, .bassRoll, .trebleTwinkle: self = .travel
+        case .toprock, .grapevine, .snareSnap, .onsetPop, .freeze: self = .cross
+        case .stepTouch, .dougie, .cabbagePatch, .bodyWave, .vocalSway, .bassRoll, .trebleTwinkle, .fresno, .boogalooRoll: self = .travel
         }
     }
 }
@@ -52,6 +59,7 @@ struct DanceScore {
     private var start = DanceMotion(), goal = DanceMotion()
     private var move = DanceMove.kickBounce
     private var body = BodyMovement()
+    private var floorwork = Floorwork()
     private var height = 0.0
     private var measuredSwingLeft: Bool?
     private var initialized = false
@@ -76,12 +84,12 @@ struct DanceScore {
 
         let t: Double
         switch move {
-        case .freeze: t = ease(phase / 0.36)
-        case .robot: t = (floor(phase*4) + ease(min(1, (phase*4).truncatingRemainder(dividingBy: 1)*3))) / 4
+        case .freeze: t = smoothstep(phase / 0.36)
+        case .robot: t = (floor(phase*4) + smoothstep(min(1, (phase*4).truncatingRemainder(dividingBy: 1)*3))) / 4
         default: t = phase
         }
         let liftPhase = min(1, max(0, (t - 0.12) / 0.73))
-        let footT = ease(liftPhase)
+        let footT = smoothstep(liftPhase)
         let subdivisions = move == .doubleHop ? 2.0 : 1.0
         let lift = pow(sin(subdivisions * .pi * liftPhase), 2) * height
         let swingLeft = swingsLeft
@@ -96,8 +104,8 @@ struct DanceScore {
         if move == .runningMan {
             // Split on the count, gather on the "&", then split with the legs exchanged.
             // The grounded shoe scoots backward twice as the free heel folds under the knee.
-            let gather = ease(t / 0.46)
-            let split = ease((t - 0.48) / 0.44)
+            let gather = smoothstep(t / 0.46)
+            let split = smoothstep((t - 0.48) / 0.44)
             let oldSwing = swingLeft ? start.leftFoot : start.rightFoot
             let newSwing = swingLeft ? goal.leftFoot : goal.rightFoot
             let oldSupport = swingLeft ? start.rightFoot : start.leftFoot
@@ -114,8 +122,8 @@ struct DanceScore {
             m.rightHeel = swingLeft ? heel : 0
         }
         // Lead the torso into the transfer; hands follow, with sharper snare accents.
-        let bodyT = ease(t / 0.55)
-        let handT = ease((t - 0.04) / (0.87 - 0.36*d.audio.snare))
+        let bodyT = smoothstep(t / 0.55)
+        let handT = smoothstep((t - 0.04) / (0.87 - 0.36*d.audio.snare))
         m.leftHand = mix(start.leftHand, goal.leftHand, handT)
         m.rightHand = mix(start.rightHand, goal.rightHand, handT)
         m.weight = start.weight + (goal.weight-start.weight)*bodyT
@@ -165,7 +173,7 @@ struct DanceScore {
         let beatInPhrase = Double(step-firstStep) + t
         let measured = MotionLibrary.phrases[move]!.pose(at: beatInPhrase)
         if beatInPhrase >= 0.75 { blendFrom = nil }
-        let reference = blendFrom?.blended(to: measured, amount: ease(beatInPhrase/0.75)) ?? measured
+        let reference = blendFrom?.blended(to: measured, amount: smoothstep(beatInPhrase/0.75)) ?? measured
         lastReference = reference
         m.reference = reference
         // Keep the live accents and contact schedule. Transfer the performer's upper-body
@@ -180,6 +188,17 @@ struct DanceScore {
         }
         m.leftHand = mix(m.leftHand, reference.leftHand, armMix)
         m.rightHand = mix(m.rightHand, reference.rightHand, armMix)
+        if move == .ribSlide || move == .chestHit {
+            // Keep the hands low enough to frame the torso on a small sprite.
+            m.leftHand = mix(CGPoint(x: -0.28, y: -0.79), m.leftHand, 0.42)
+            m.rightHand = mix(CGPoint(x: 0.28, y: -0.79), m.rightHand, 0.42)
+        }
+        if move == .downLock {
+            let lock = BodyMovement.lockAmount(at: beatInPhrase)
+            m.leftHand = mix(m.leftHand, CGPoint(x: -0.29, y: -0.57), lock*0.84)
+            m.rightHand = mix(m.rightHand, CGPoint(x: 0.29, y: -0.57), lock*0.84)
+            m.dip += 0.86*lock
+        }
         if move == .snareSnap { m.rightHand.y += arc * d.audio.snare * 0.28 }
         if move == .chillSway || move == .twerk {
             // Keep a low hand carriage while preserving the recorded wrist inflections.
@@ -202,7 +221,31 @@ struct DanceScore {
             // The floor path sets the split and backslide. The pickup follows the dancer's accent.
             let liftGain = 0.80 + 0.68*measuredLift
             if swingLeft { m.leftFoot.y *= liftGain } else { m.rightFoot.y *= liftGain }
-        } else if move == .doubleHop || move == .brightSpin {
+        } else if move == .brightSpin {
+            let count = (Double(step-firstStep)+phase).truncatingRemainder(dividingBy: 4)
+            let tuck = smoothstep((count-0.62)/0.65)*(1-smoothstep((count-2.48)/0.45))
+            m.pivotSide = swingLeft ? 1 : -1
+            m.pivotWeight = tuck*0.86
+            m.flight = max(0, min(reference.clearance(side: -1), reference.clearance(side: 1))) *
+                smoothstep((count-0.88)/0.32)*(1-smoothstep((count-2.10)/0.45))
+            let knee = tuck*(0.45 + 0.14*max(0,reference.clearance(side: -m.pivotSide)))
+            let support = swingLeft ? m.rightFoot.x : m.leftFoot.x
+            let folded = support + m.pivotSide*0.30*(m.leftStanceWidth+m.rightStanceWidth) - 0.16*cos(BodyMovement.spinYaw(at: count))
+            if swingLeft {
+                m.leftFoot.x += (folded-m.leftFoot.x)*tuck
+                m.leftFoot.y = knee
+            } else {
+                m.rightFoot.x += (folded-m.rightFoot.x)*tuck
+                m.rightFoot.y = knee
+            }
+            let open = 0.70*smoothstep(count/0.42)*(1-smoothstep((count-0.57)/0.55))
+            m.leftHand = mix(m.leftHand, CGPoint(x: -0.76, y: -0.22), open)
+            m.rightHand = mix(m.rightHand, CGPoint(x: 0.76, y: -0.22), open)
+            m.leftHand = mix(m.leftHand, CGPoint(x: 0.17, y: -0.25), 0.86*tuck)
+            m.rightHand = mix(m.rightHand, CGPoint(x: -0.17, y: -0.23), 0.86*tuck)
+            m.dip += 0.80*smoothstep(count/0.39)*(1-smoothstep((count-0.5)/0.4))
+            m.dip += 0.90*smoothstep((count-2.62)/0.28)*(1-smoothstep((count-3.12)/0.70))
+        } else if move == .doubleHop {
             // Both ankles rising together is flight. The remaining difference is a knee tuck.
             let common = max(0, min(reference.clearance(side: -1), reference.clearance(side: 1)))
             m.flight = common
@@ -215,6 +258,10 @@ struct DanceScore {
             let freeHeight = 0.24*lift + sin(.pi*liftPhase)*min(0.58, clearance*0.71)
             if swingLeft { m.leftFoot.y = freeHeight } else { m.rightFoot.y = freeHeight }
         }
+        m.phraseBeat = beatInPhrase
+        m.applyPartyGesture(move)
+        floorwork.advance(move: move, beat: beatInPhrase, reference: measured, delta: min(0.1, max(0, seconds))/max(0.20, interval), awake: d.awake)
+        m.floorwork = floorwork
         body.advance(move: move, beat: Double(step-firstStep) + phase,
                      elapsedBeats: min(0.1, max(0, seconds)) / max(0.20, interval),
                      motion: m, dance: d)
@@ -225,6 +272,11 @@ struct DanceScore {
     private var swingsLeft: Bool {
         if let measuredSwingLeft { return measuredSwingLeft }
         switch move {
+        case .brightSpin:
+            let position = (step-firstStep) % 8
+            return (position < 4) == (position % 4 < 3)
+        case .daBlocBoy: return step > firstStep
+        case .toprock: return [true, true, false, false][(step-firstStep)%4]
         case .grapevine: return (step % 2 == 0) != (step % 8 >= 4)
         case .stepTouch: return step % 4 == 0 || step % 4 == 3
         default: return step.isMultiple(of: 2)
@@ -241,7 +293,7 @@ struct DanceScore {
         // it stays on the floor through the entire transfer, including tempo changes.
         measuredSwingLeft = nil
         switch move {
-        case .runningMan, .moonwalk, .grapevine, .stepTouch, .twerk, .chillSway, .disco, .twist, .shimmy:
+        case .daBlocBoy, .toprock, .toeHeel, .runningMan, .moonwalk, .grapevine, .stepTouch, .twerk, .chillSway, .disco, .twist, .shimmy, .brightSpin, .ribSlide, .chestHit, .downLock, .fresno:
             break
         default:
             let phrase = MotionLibrary.phrases[move]!
@@ -282,6 +334,8 @@ struct DanceScore {
         if move == .vocalSway { turn += 0.27*d.audio.vocal }
         if move == .doubleHop { height *= 1.2 }
         switch move {
+        case .daBlocBoy: landing = side > 0 ? -0.18/energy : 0; height = 0
+        case .toprock: height = 0.19
         case .chillSway: landing = side*0.025; height = 0.015
         case .twerk: landing = -side*0.14; height = 0.0
         case .houseJack: landing = side*0.09; height = 0.06
@@ -291,6 +345,7 @@ struct DanceScore {
         case .stepTouch: height = 0.075
         case .grapevine:
             height = 0.16
+        case .fresno: landing = side*0.07; height = 0.035
         case .runningMan: height = 0.60
         case .cabbagePatch: landing = side*0.04; height = 0.055
         default: break
@@ -313,6 +368,8 @@ struct DanceScore {
         } else if move == .grapevine {
             let laneX = [0.14, 0.32, 0.49, 0.29][step % 4]
             foot.x = (step % 8 < 4 ? -laneX : laneX) - lane
+        } else if move == .toprock {
+            foot.x = (step-firstStep).isMultiple(of: 2) ? -side*0.99 : side*0.08
         } else if move == .stepTouch {
             foot.x = [-0.42, -0.23, 0.42, 0.23][step % 4] - lane
         }
@@ -321,26 +378,28 @@ struct DanceScore {
             height = min(0.08, abs(previous.x-foot.x))
         }
         switch move {
-        case .runningMan, .moonwalk, .grapevine, .twerk, .stepTouch, .chillSway:
+        case .daBlocBoy, .toprock, .toeHeel, .runningMan, .moonwalk, .grapevine, .twerk, .stepTouch, .chillSway:
             break  // These phrases have specific contacts or sliding paths.
         default:
             let touchdown = MotionLibrary.phrases[move]!.pose(at: Double(step-firstStep+1))
             foot.x = 0.65*foot.x + 0.35*(touchdown.stride(side: side) - side*0.15)
         }
-        if move == .twist || move == .shimmy {
+        if move.holdsStance {
             // Pivot in place. Return each shoe to its lane when entering from a traveling move.
             foot.x = 0
             height = 0
         }
         let touchdownYaw: Double
         switch move {
+        case .toprock: touchdownYaw = 0.65
+        case .daBlocBoy: touchdownYaw = .pi/2
         case .brightSpin: touchdownYaw = BodyMovement.spinYaw(at: Double(step-firstStep+1))
         case .twerk: touchdownYaw = 2.54   // Open a wide stance and keep it through the pulses.
         default: touchdownYaw = 0
         }
         let pawYaw: Double
         switch move {
-        case .brightSpin, .twerk, .twist, .shimmy: pawYaw = touchdownYaw
+        case .brightSpin, .twerk, .twist, .shimmy, .ribSlide, .chestHit, .downLock: pawYaw = touchdownYaw
         default: pawYaw = body.hips.yaw
         }
         let pawAxes = CGPoint(x: sin(pawYaw), y: cos(pawYaw))
@@ -359,6 +418,12 @@ struct DanceScore {
 
         goal.hinge = move == .twerk ? 1 : 0
         goal.dip = move == .twerk ? 1.9 : 0
+        if move == .ribSlide || move == .chestHit || move == .downLock {
+            goal.weight = 0
+            goal.lean = 0
+        } else if move == .fresno {
+            goal.weight = ((step-firstStep)/2).isMultiple(of: 2) ? -0.82 : 0.82
+        }
         if move == .runningMan {
             goal.facing = 1
             goal.weight = 0

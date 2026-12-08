@@ -1,6 +1,6 @@
 # Dancer tracking audit
 
-Source times are seconds. Coverage is the share of required joint observations above the Vision threshold in the selected passage, before filling short gaps. The disco and shimmy shots crop the feet, so their coverage uses upper-body joints. Beat counts are retiming choices for the app.
+Source times are seconds. Coverage is the share of required joint observations above the Vision threshold in the selected passage, before filling short gaps. The disco, shimmy, chest-hit and sprinkler shots crop the feet, so their coverage uses upper-body joints. Beat counts are retiming choices for the app.
 
 | Move | Reference action and footage | Source window | Beats | Coverage |
 |---|---|---:|---:|---:|
@@ -32,3 +32,16 @@ Source times are seconds. Coverage is the share of required joint observations a
 | runningMan | [Running Man, side-view split and gather](https://www.youtube.com/watch?v=jQ8Lkt7KUSo&t=47s) | 47.04–48.91 | 2 | 94.4% |
 | houseJack | [basic jack](https://www.youtube.com/watch?v=UPZVAe8pKhI&t=84s) | 84.12–86.00 | 4 | 100.0% |
 | cabbagePatch | [Cabbage Patch](https://www.youtube.com/watch?v=wX7gChdcVgc&t=9s) | 9.31–10.50 | 4 | 100.0% |
+| chestHit | [popping chest isolation](https://www.youtube.com/watch?v=nLap1MzkLpM&t=686s) | 686.44–687.19 | 2 | 99.0% |
+| ribSlide | [lateral rib-cage isolation](https://www.youtube.com/watch?v=8t4F3SX7G78&t=75s) | 75.00–78.56 | 4 | 100.0% |
+| fresno | [Fresno weight shift and hit](https://www.youtube.com/watch?v=F_Zm3yjJCtI&t=275s) | 275.50–279.19 | 4 | 100.0% |
+| boogalooRoll | [boogaloo body roll walk](https://www.youtube.com/watch?v=gkPjlyo7aX8&t=68s) | 68.81–72.38 | 4 | 100.0% |
+| downLock | [down lock and up lock](https://www.youtube.com/watch?v=Yex3I03j6hE&t=20s) | 20.38–24.06 | 4 | 98.9% |
+| daBlocBoy | [Brandon Beastboi Juezan demonstrating the Shoot (STEEZY)](https://www.youtube.com/watch?v=dR2tnHB1sf0&t=8s) | 8.30–9.61 | 3 | 92.5% |
+| sprinkler | [Our World Moves sprinkler demonstration](https://www.youtube.com/watch?v=0i44NAn0bm0&t=6s) | 6.75–10.44 | 4 | 99.8% |
+| toprock | [Indian step toprock](https://www.youtube.com/watch?v=TDwSu2nfSXw&t=88s) | 88.88–91.75 | 4 | 99.5% |
+| kickout | [CC cross-body kick-through and return to squat](https://www.youtube.com/watch?v=lhncYKa6Fds&t=81s) | 81.86–83.05 | 4 | 90.8% |
+| overheadClap | [overhead clap demonstration](https://www.youtube.com/watch?v=Xvcv6hh55uo&t=2s) | 2.50–3.88 | 2 | 100.0% |
+| lighterSway | [standing overhead side reach; lighter draw and flame authored](https://www.youtube.com/watch?v=EsBh0S35cn0&t=25s) | 25.56–26.75 | 4 | 96.5% |
+| worm | [complete worm cycles in profile](https://www.youtube.com/watch?v=W2v_6GiQjgo&t=20s) | 20.48–21.48 | 2 | 85.4% |
+| toeHeel | [Mihran Kirakosian heel-toe footwork](https://www.youtube.com/watch?v=sFvnVk9UFv4&t=451s) | 451.25–452.69 | 4 | 100.0% |

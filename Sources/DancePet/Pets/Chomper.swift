@@ -60,6 +60,7 @@ final class Chomper: Pet {
         g.fill(CGRect(x: 45, y: 0, width: 110, height: 5))
 
         buildFrame(d).render(in: g)
+        d.motion?.lighter.draw(in: g, at: leafGrip, time: d.time)
 
         if d.awake < 0.4 {
             for k in 0..<3 {
@@ -98,6 +99,8 @@ final class Chomper: Pet {
         cv.hline(6, 33, 12, outline)
     }
 
+    private var leafGrip = CGPoint.zero
+
     private func buildFrame(_ d: DanceState) -> PixelCanvas {
         var cv = PixelCanvas()
         drawPot(&cv)
@@ -107,7 +110,7 @@ final class Chomper: Pet {
         let stemLength = d.isAsleep ? 7 : 9 + Int(spring.rounded())
         let lean = (1 - d.awake) * 2 + d.side * d.hop * (3 + 2 * d.audio.bass) + flinch * 3 + (d.motion?.lean ?? 0) * d.awake * 2
         let chain = stalk.solve(socket: stalk.socket,
-                                target: CGPoint(x: 20 + lean, y: 13 + Double(stemLength)))
+                                target: CGPoint(x: 20 + lean + 6*(d.motion?.body.ribSlide ?? 0), y: 13 + Double(stemLength) + 6*(d.motion?.body.ribLift ?? 0)))
         // Rasterize both solved segments into the pixel grid, including near-horizontal bends.
         for (a, b) in [(chain.start, chain.joint), (chain.joint, chain.tip)] {
             let steps = max(1, Int(ceil(hypot(b.x-a.x, b.y-a.y)*2)))
@@ -129,6 +132,7 @@ final class Chomper: Pet {
         let leafTop = Int(chain.joint.y.rounded()) + 1
         let rightLeaf = d.isAsleep ? leafDown : leaf(for: flutter)
         let leftLeaf = d.isAsleep ? leafDown : leaf(for: -flutter)
+        leafGrip = CGPoint(x: (leafCenter+8)*5, y: (leafTop-1)*5)
         cv.sprite(rightLeaf, x: leafCenter + 1, top: leafTop, palette: leafPalette)
         cv.sprite(leftLeaf, x: leafCenter - 2, top: leafTop, mirror: true, palette: leafPalette)
 
@@ -138,7 +142,48 @@ final class Chomper: Pet {
         let mouthHeight = min(5, 2.8 + 1.4 * d.level + 2.4 * d.audio.vocal)
         let gape = d.isAsleep || d.isBooped ? 0 : Int((rebound * d.awake * mouthHeight).rounded())
         drawHead(&cv, center: center, chin: chin, gape: gape, dance: d)
+        if let motion = d.motion, d.awake > 0.25 {
+            switch d.move {
+            case .daBlocBoy, .sprinkler, .overheadClap, .lighterSway, .toprock:
+                let shoulder = CGPoint(x: center, y: chin+1)
+                for side in [-1.0, 1.0] {
+                    let hand = side < 0 ? motion.leftHand : motion.rightHand
+                    var tip = CGPoint(x: shoulder.x+side*7+hand.x*10, y: shoulder.y+4+hand.y*10)
+                    if d.move == .lighterSway && side > 0 {
+                        tip.x = shoulder.x+13+hand.x*6
+                        tip.y += max(0,hand.y)*11
+                    } else if d.move == .overheadClap {
+                        let reach = motion.clapReach
+                        tip.x += (shoulder.x+side*16*(1-motion.clapContact)-tip.x)*reach
+                        tip.y += (Double(chin+22+gape)-tip.y)*reach
+                    }
+                    tip.x = min(38,max(1,tip.x))
+                    tip.y = min(48,max(2,tip.y))
+                    drawVine(from: shoulder, to: tip, side: side, on: &cv)
+                    if side > 0 { leafGrip = CGPoint(x: tip.x*5, y: tip.y*5) }
+                }
+            default: break
+            }
+        }
         return cv
+    }
+
+    private func drawVine(from base: CGPoint, to tip: CGPoint, side: Double, on cv: inout PixelCanvas) {
+        // Bow the stalk around the jaw so raised leaves keep their silhouette.
+        let root = CGPoint(x: base.x+side*6, y: base.y)
+        let control = CGPoint(x: base.x+side*21, y: (root.y+tip.y)/2-3)
+        for i in 0...32 {
+            let t = CGFloat(i)/32, u = 1-t
+            let start = u*u, mid = 2*u*t, end = t*t
+            let x = Int((start*root.x + mid*control.x + end*tip.x).rounded())
+            let y = Int((start*root.y + mid*control.y + end*tip.y).rounded())
+            cv.hline(x-1,x+1,y,stemShade)
+            cv.set(x,y,stemHi)
+        }
+        let x = Int(tip.x.rounded()), y = Int(tip.y.rounded())
+        cv.hline(x-2,x+2,y,stemShade)
+        cv.hline(x-1,x+1,y+1,stemHi)
+        cv.set(x,y+2,stem)
     }
 
     private func leaf(for flutter: Double) -> [String] {

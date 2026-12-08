@@ -8,10 +8,10 @@ enum MusicMood: String {
 
     var repertoire: [DanceMove] {
         switch self {
-        case .chill: [.chillSway, .stepTouch, .vocalSway, .float, .bodyWave]
-        case .groove: [.stepTouch, .grapevine, .cabbagePatch, .dougie, .bassRoll, .twist]
-        case .bass: [.dougie, .twerk, .stepTouch, .snareSnap, .bassRoll]
-        case .driving: [.houseJack, .runningMan, .hatShuffle, .grapevine, .disco, .doubleHop]
+        case .chill: [.chillSway, .ribSlide, .bodyWave, .lighterSway, .stepTouch, .vocalSway]
+        case .groove: [.boogalooRoll, .fresno, .dougie, .ribSlide, .grapevine, .toeHeel, .sprinkler, .overheadClap, .cabbagePatch, .twist]
+        case .bass: [.dougie, .twerk, .chestHit, .downLock, .boogalooRoll, .fresno, .kickout]
+        case .driving: [.houseJack, .runningMan, .downLock, .brightSpin, .fresno, .chestHit, .toprock, .daBlocBoy, .worm, .hatShuffle]
         }
     }
 }
@@ -27,6 +27,8 @@ struct MusicDirector {
     private var lastHat = -2.0, lastSnare = -2.0
     private var hatRate = 0.0, snareRate = 0.0
     private var history: [DanceMove] = []
+    private var selections = 0
+    private var lastSelection: [DanceMove: Int] = [:]
     private var pending: DanceMove?
 
     mutating func listen(_ a: DanceAudio, seconds: Double, interval: Double) {
@@ -85,7 +87,8 @@ struct MusicDirector {
             let recency = history.lastIndex(of: move).map { history.count - 1 - $0 }
             let repeatCost = recency.map { 0.85 / Double($0 + 1) } ?? 0
             let priority = Double(pool.count - (pool.firstIndex(of: move) ?? pool.count)) * 0.085
-            return priority + move.affinity(audio)*0.35 - repeatCost
+            let waiting = selections - (lastSelection[move] ?? 0)
+            return Double(waiting)*0.055 + priority + move.affinity(audio)*0.35 - repeatCost
         }
         let next = pool.filter { $0 != current }.max { score($0) < score($1) } ?? .stepTouch
         // Collect the feet before entering or leaving a low, wide stance from traveling footwork.
@@ -101,6 +104,8 @@ struct MusicDirector {
     mutating func cancelTransition() { pending = nil }
 
     private mutating func remember(_ move: DanceMove) {
+        selections += 1
+        lastSelection[move] = selections
         history.append(move)
         if history.count > 5 { history.removeFirst() }
     }
@@ -109,7 +114,7 @@ struct MusicDirector {
 extension DanceMove {
     var travels: Bool {
         switch self {
-        case .grapevine, .runningMan, .slide, .moonwalk, .hatShuffle: true
+        case .grapevine, .runningMan, .slide, .moonwalk, .hatShuffle, .boogalooRoll: true
         default: false
         }
     }

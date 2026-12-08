@@ -125,7 +125,8 @@
     "duration": 14,
     "beats": 2,
     "action": "shoulder shimmy",
-    "subjectX": 0.5
+    "subjectX": 0.5,
+    "upperBodyOnly": true
   },
   "slide": {
     "video": "YRDa_0NO2U4",
@@ -149,7 +150,8 @@
     "duration": 6.0,
     "beats": 4,
     "action": "disco finger point",
-    "subjectX": 0.5
+    "subjectX": 0.5,
+    "upperBodyOnly": true
   },
   "finale": {
     "video": "YRDa_0NO2U4",
@@ -222,5 +224,111 @@
     "beats": 4,
     "action": "Cabbage Patch",
     "subjectX": 0.5
+  },
+  "chestHit": {
+    "video": "nLap1MzkLpM",
+    "start": 680,
+    "duration": 10,
+    "subjectX": 0.53,
+    "beats": 2,
+    "action": "popping chest isolation",
+    "upperBodyOnly": true
+  },
+  "ribSlide": {
+    "video": "8t4F3SX7G78",
+    "start": 71,
+    "duration": 9,
+    "subjectX": 0.52,
+    "beats": 4,
+    "action": "lateral rib-cage isolation"
+  },
+  "fresno": {
+    "video": "F_Zm3yjJCtI",
+    "start": 272,
+    "duration": 9,
+    "subjectX": 0.5,
+    "beats": 4,
+    "action": "Fresno weight shift and hit"
+  },
+  "boogalooRoll": {
+    "video": "gkPjlyo7aX8",
+    "start": 67,
+    "duration": 10,
+    "subjectX": 0.5,
+    "beats": 4,
+    "action": "boogaloo body roll walk"
+  },
+  "downLock": {
+    "video": "Yex3I03j6hE",
+    "start": 17,
+    "duration": 9,
+    "subjectX": 0.21,
+    "beats": 4,
+    "action": "down lock and up lock"
+  },
+  "daBlocBoy": {
+    "video": "dR2tnHB1sf0",
+    "start": 6.8,
+    "duration": 4.9,
+    "beats": 3,
+    "action": "Brandon Beastboi Juezan demonstrating the Shoot (STEEZY)",
+    "subjectX": 0.5
+  },
+  "sprinkler": {
+    "video": "0i44NAn0bm0",
+    "start": 6,
+    "duration": 6,
+    "subjectX": 0.5,
+    "beats": 4,
+    "action": "Our World Moves sprinkler demonstration",
+    "upperBodyOnly": true
+  },
+  "toprock": {
+    "video": "TDwSu2nfSXw",
+    "start": 80,
+    "duration": 12,
+    "subjectX": 0.5,
+    "beats": 4,
+    "action": "Indian step toprock"
+  },
+  "kickout": {
+    "video": "lhncYKa6Fds",
+    "start": 78.3,
+    "duration": 5,
+    "beats": 4,
+    "action": "CC cross-body kick-through and return to squat",
+    "subjectX": 0.5
+  },
+  "overheadClap": {
+    "video": "Xvcv6hh55uo",
+    "start": 0,
+    "duration": 4,
+    "subjectX": 0.5,
+    "beats": 2,
+    "action": "overhead clap demonstration"
+  },
+  "lighterSway": {
+    "video": "EsBh0S35cn0",
+    "start": 24,
+    "duration": 8,
+    "subjectX": 0.5,
+    "beats": 4,
+    "action": "standing overhead side reach; lighter draw and flame authored"
+  },
+  "worm": {
+    "video": "W2v_6GiQjgo",
+    "start": 20.48,
+    "duration": 1.35,
+    "beats": 2,
+    "action": "complete worm cycles in profile",
+    "subjectX": 0.5
+  },
+  "toeHeel": {
+    "video": "sFvnVk9UFv4",
+    "start": 450,
+    "duration": 10,
+    "subjectX": 0.5,
+    "beats": 4,
+    "action": "Mihran Kirakosian heel-toe footwork"
   }
 }

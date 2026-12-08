@@ -7,6 +7,9 @@ struct TrackedPose {
     fileprivate let values: [Double]
     var leftHand: CGPoint { CGPoint(x: values[0], y: values[1]) }
     var rightHand: CGPoint { CGPoint(x: values[3], y: values[4]) }
+    var wormLevels: (chest: Double, hips: Double, toes: Double)? {
+        values.count == 20 ? (values[17], values[18], values[19]) : nil
+    }
     var lean: Double { values[6] }
     var shoulderTilt: Double { values[7] }
     var dip: Double { values[8] }
@@ -19,7 +22,10 @@ struct TrackedPose {
     func knee(side: Double) -> Double { values[side < 0 ? 14 : 16] }
 
     func blended(to other: Self, amount: Double) -> Self {
-        Self(values: zip(values, other.values).map { $0 + ($1-$0)*amount })
+        Self(values: other.values.indices.map { i in
+            guard i < values.count else { return other.values[i] }
+            return values[i] + (other.values[i]-values[i])*amount
+        })
     }
 }
 
@@ -53,7 +59,7 @@ enum MotionLibrary {
         }
         return Dictionary(uniqueKeysWithValues: DanceMove.allCases.map { move in
             guard let phrase = source[move.rawValue], phrase.beats > 0, phrase.samples.count >= 2,
-                  phrase.samples.allSatisfy({ $0.count == 17 }) else {
+                  phrase.samples.allSatisfy({ $0.count == (move == .worm ? 20 : 17) }) else {
                 preconditionFailure("Invalid reference phrase for " + move.rawValue)
             }
             return (move, phrase)
