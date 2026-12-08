@@ -4,12 +4,16 @@ import Foundation
 struct Options {
     var petID: String?
     var fakeBPM: Double?
+    var move: DanceMove?
     var snapshotDir: String?
+    var demo = false
     var list = false
 
     static let help = """
     Usage: swift run DancePet [options]
 
+      --demo              Tour all dance moves with simulated audio and live meters
+      --move <name>       Start on one move, e.g. --move runningMan
       --pet <id>          Start with this pet (see --list)
       --fake-bpm [bpm]    Dance to a fake metronome instead of system audio (default 120).
                           No permissions needed: good for working on a pet.
@@ -28,8 +32,23 @@ struct Options {
         }
         while i < args.count {
             switch args[i] {
+            case "--demo": o.demo = true
+            case "--move":
+                guard let name = value(), let move = DanceMove.allCases.first(where: {
+                    $0.rawValue.caseInsensitiveCompare(name) == .orderedSame || $0.title.caseInsensitiveCompare(name) == .orderedSame
+                }) else {
+                    print("Choose a move: " + DanceMove.allCases.map(\.rawValue).joined(separator: ", "))
+                    exit(1)
+                }
+                o.move = move
             case "--pet": o.petID = value()
-            case "--fake-bpm": o.fakeBPM = value().flatMap(Double.init) ?? 120
+            case "--fake-bpm":
+                let argument = value() ?? "120"
+                guard let bpm = Double(argument), bpm.isFinite, bpm > 0, bpm <= 1000 else {
+                    print("--fake-bpm expects a tempo above 0 and at most 1000.")
+                    exit(1)
+                }
+                o.fakeBPM = bpm
             case "--snapshot": o.snapshotDir = value() ?? "snapshots"
             case "--list": o.list = true
             case "--help", "-h": print(help); exit(0)

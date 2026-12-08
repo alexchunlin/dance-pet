@@ -7,10 +7,20 @@ final class PetView: NSView {
     private(set) var pet: Pet
     var scale: CGFloat = 1
     private var timer: Timer?
+    private var routine: PetRoutine?
+    private var lastTick = ProcessInfo.processInfo.systemUptime
+    private var lastOrigin: CGPoint?
+
+    private var studio: DanceStudio?
+    private var tourMoves = DanceMove.allCases
+    private var tourIndex: Int?
+    private var advanceAt = 0.0
+    private var refreshAt = 0.0
 
     init(audio: AudioSource, pet: Pet) {
         self.audio = audio
         self.pet = pet
+        routine = pet.makeRoutine()
         super.init(frame: .zero)
         let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
@@ -21,7 +31,27 @@ final class PetView: NSView {
     override var isOpaque: Bool { false }
 
     private func tick() {
-        if engine.update(audio.state.snapshot()) { pet.beat(engine.current) }
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = now - lastTick
+        lastTick = now
+        if let origin = window?.frame.origin {
+            if let lastOrigin, lastOrigin != origin {
+                routine?.relocated()
+            } else if elapsed < 2 {
+                routine?.advance(by: elapsed)
+            }
+            lastOrigin = origin
+        }
+        if let index = tourIndex, now >= advanceAt {
+            startTour(at: (index + 1) % tourMoves.count)
+        }
+        let frame = audio.state.snapshot()
+        if engine.update(frame) { pet.beat(engine.current) }
+        if let studio, studio.isVisible, now >= refreshAt {
+            studio.refresh(move: engine.current.move, manual: engine.manualMove,
+                           tourIndex: tourIndex, tourCount: tourMoves.count, mood: engine.director.mood, frame: frame)
+            refreshAt = now + 0.08
+        }
         needsDisplay = true
     }
 
@@ -31,8 +61,11 @@ final class PetView: NSView {
         g.saveGState()
         g.scaleBy(x: bounds.width / PetCanvas.size.width, y: bounds.height / PetCanvas.size.height)
         g.saveGState()
-        pet.draw(in: g, dance: engine.current)
+        engine.current.drawChoreography(in: g, articulated: pet.animatesBody(for: engine.current.move)) { state in
+            pet.draw(in: g, dance: state)
+        }
         g.restoreGState()
+        routine?.draw(in: g, dance: engine.current)
         drawStatus(g)
         g.restoreGState()
     }
@@ -69,6 +102,11 @@ final class PetView: NSView {
         case .failed(let e): "Error: \(e)"
         }
         m.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        m.addItem(item("Open Dance Studio…", #selector(showStudio), nil))
+
+        if let routine {
+            m.addItem(item(routine.previewTitle, #selector(previewRoutine), nil))
+        }
 
         m.addItem(.separator())
         for type in PetRegistry.all {
@@ -101,9 +139,15 @@ final class PetView: NSView {
 
     @objc private func choosePet(_ item: NSMenuItem) {
         guard let id = item.representedObject as? String, let type = PetRegistry.find(id) else { return }
+        routine?.save()
         pet = type.init()
+        routine = pet.makeRoutine()
         UserDefaults.standard.set(id, forKey: "pet")
     }
+
+    @objc private func previewRoutine() { routine?.preview() }
+
+    func saveRoutine() { routine?.save() }
 
     @objc private func setSize(_ item: NSMenuItem) {
         guard let sc = item.representedObject as? Double, let w = window else { return }
@@ -112,6 +156,29 @@ final class PetView: NSView {
         let size = NSSize(width: PetCanvas.size.width * sc, height: PetCanvas.size.height * sc)
         let f = w.frame
         w.setFrame(NSRect(x: f.midX - size.width / 2, y: f.minY, width: size.width, height: size.height), display: true)
+    }
+
+    private func startTour(at index: Int) {
+        tourIndex = index
+        engine.manualMove = tourMoves[index]
+        advanceAt = ProcessInfo.processInfo.systemUptime + 5
+    }
+
+    @objc private func showStudio() { openStudio(touring: false) }
+
+    func openStudio(touring: Bool) {
+        if studio == nil {
+            studio = DanceStudio(simulated: audio is FakeAudio, select: { [weak self] move in
+                self?.tourIndex = nil
+                self?.engine.manualMove = move
+            }, tour: { [weak self] moves in
+                self?.tourMoves = moves
+                self?.startTour(at: 0)
+            })
+        }
+        if touring { startTour(at: 0) }
+        studio?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     @objc private func openSettings() {

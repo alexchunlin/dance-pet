@@ -11,8 +11,14 @@ enum Snapshots {
     ]
 
     private static func pose(awake: Double, level: Double, sinceBeat: Double, sinceBoop: Double = 99) -> DanceState {
-        DanceState(time: 10, level: level, awake: awake, beatCount: 8, sinceBeat: sinceBeat, beatInterval: 0.5,
+        var state = DanceState(time: 10, level: level, awake: awake, beatCount: 8, sinceBeat: sinceBeat, beatInterval: 0.5,
                    beatStrength: 0.9, side: 1, sinceBoop: sinceBoop)
+        var score = DanceScore()
+        let frames = 60 + Int(state.beatPhase * 30)
+        for i in 0..<frames {
+            state.motion = score.advance(seconds: 1.0/60, beat: i.isMultiple(of: 30), interval: 0.5, state: state)
+        }
+        return state
     }
 
     static func render(to dir: String, only id: String?) {

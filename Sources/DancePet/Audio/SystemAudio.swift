@@ -1,5 +1,5 @@
 // Captures everything the Mac plays with ScreenCaptureKit (before it reaches speakers or Bluetooth)
-// and finds beats in it with a simple bass-energy detector.
+// and analyzes the frequency content and transients.
 
 import Cocoa
 import ScreenCaptureKit
@@ -13,13 +13,7 @@ final class SystemAudio: NSObject, AudioSource, SCStreamOutput, SCStreamDelegate
     private var stream: SCStream?
     private let queue = DispatchQueue(label: "dancepet.audio")
 
-    // Analysis state, touched only on `queue`.
-    private var lp1: Float = 0, lp2: Float = 0
-    private let lpAlpha: Float = 1 - expf(-2 * .pi * 150 / 48000)   // ~150 Hz low-pass for the kick/bass
-    private var bassAvg: Float = 0
-    private var prevBass: Float = 0
-    private var smoothLevel: Float = 0
-    private var lastBeat: CFTimeInterval = 0
+    private let analyzer = AudioAnalyzer()
 
     func start() {
         setStatus(.starting)
@@ -121,39 +115,33 @@ final class SystemAudio: NSObject, AudioSource, SCStreamOutput, SCStreamDelegate
             flags: kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment, blockBufferOut: &block)
         guard err == noErr else { return }
 
-        let bufs = UnsafeMutableAudioBufferListPointer(abl)
-        guard let first = bufs.first, let data = first.mData else { return }
-        let channels = Int(max(first.mNumberChannels, 1))
-        let frames = Int(first.mDataByteSize) / MemoryLayout<Float>.size / channels
-        analyze(data.assumingMemoryBound(to: Float.self), frames: frames, stride: channels)
-    }
+        let buffers = UnsafeMutableAudioBufferListPointer(abl)
+        guard let first = buffers.first, let data = first.mData,
+              let format = CMSampleBufferGetFormatDescription(sb),
+              let description = CMAudioFormatDescriptionGetStreamBasicDescription(format) else { return }
+        let audioFormat = description.pointee
+        guard audioFormat.mFormatID == kAudioFormatLinearPCM,
+              audioFormat.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+              audioFormat.mBitsPerChannel == 32 else { return }
 
-    private func analyze(_ p: UnsafePointer<Float>, frames n: Int, stride: Int) {
-        guard n > 0 else { return }
-        var sum: Float = 0, bassSum: Float = 0
-        for i in 0..<n {
-            let x = p[i * stride]
-            sum += x * x
-            lp1 += lpAlpha * (x - lp1)
-            lp2 += lpAlpha * (lp1 - lp2)
-            bassSum += lp2 * lp2
+        let left = data.assumingMemoryBound(to: Float.self)
+        let leftStride = Int(max(first.mNumberChannels, 1))
+        let leftFrames = Int(first.mDataByteSize) / MemoryLayout<Float>.size / leftStride
+        var right = left
+        var rightStride = leftStride
+        var frames = leftFrames
+        if leftStride > 1 {
+            right = left.advanced(by: 1)
+        } else if buffers.count > 1, let data = buffers[1].mData {
+            right = data.assumingMemoryBound(to: Float.self)
+            rightStride = Int(max(buffers[1].mNumberChannels, 1))
+            let rightFrames = Int(buffers[1].mDataByteSize) / MemoryLayout<Float>.size / rightStride
+            frames = min(frames, rightFrames)
         }
-        let rms = sqrtf(sum / Float(n))
-        let bass = sqrtf(bassSum / Float(n))
-        bassAvg = bassAvg == 0 ? bass : bassAvg * 0.96 + bass * 0.04
-
-        let now = CACurrentMediaTime()
-        var beat = false
-        var strength: Float = 0
-        if bass > bassAvg * 1.3, bass > prevBass, bass > 0.008, now - lastBeat > 0.27 {
-            beat = true
-            lastBeat = now
-            strength = min(bass / max(bassAvg, 1e-5) - 1, 1)
-        }
-        prevBass = bass
-
-        let target = min(rms * 4, 1)
-        smoothLevel += (target - smoothLevel) * (target > smoothLevel ? 0.5 : 0.1)
-        state.push(level: smoothLevel, beat: beat, strength: strength, audible: rms > 0.002)
+        analyzer.ingest(
+            left: UnsafePointer(left), leftStride: leftStride,
+            right: UnsafePointer(right), rightStride: rightStride,
+            frames: frames, sampleRate: audioFormat.mSampleRate, state: state
+        )
     }
 }

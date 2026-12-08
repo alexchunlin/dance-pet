@@ -5,6 +5,7 @@ let package = Package(
     name: "DancePet",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "DancePet", path: "Sources/DancePet"),
+        .executableTarget(name: "DancePet", path: "Sources/DancePet", resources: [.copy("Resources/motion.json")]),
+        .testTarget(name: "DancePetTests", dependencies: ["DancePet"]),
     ]
 )

@@ -1,0 +1,226 @@
+{
+  "kickBounce": {
+    "video": "YRDa_0NO2U4",
+    "start": 746.0,
+    "duration": 5.0,
+    "beats": 2,
+    "action": "kick step rebound",
+    "subjectX": 0.5
+  },
+  "snareSnap": {
+    "video": "YRDa_0NO2U4",
+    "start": 87.2,
+    "duration": 5,
+    "beats": 2,
+    "action": "Woah upper-body hit",
+    "subjectX": 0.5
+  },
+  "hatShuffle": {
+    "video": "YRDa_0NO2U4",
+    "start": 594.0,
+    "duration": 6.0,
+    "beats": 4,
+    "action": "Happy Feet heel-toe shuffle",
+    "subjectX": 0.5
+  },
+  "bassRoll": {
+    "video": "YRDa_0NO2U4",
+    "start": 111.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "Butterfly hip groove",
+    "subjectX": 0.5
+  },
+  "vocalSway": {
+    "video": "YRDa_0NO2U4",
+    "start": 434.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "Lean Wit It lateral rock",
+    "subjectX": 0.5
+  },
+  "trebleTwinkle": {
+    "video": "YRDa_0NO2U4",
+    "start": 553.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "Nae Nae hand accent",
+    "subjectX": 0.5
+  },
+  "onsetPop": {
+    "video": "YRDa_0NO2U4",
+    "start": 724.3,
+    "duration": 5,
+    "beats": 2,
+    "action": "Hit Dem Folks accent",
+    "subjectX": 0.5
+  },
+  "brightSpin": {
+    "video": "A0FXlfD6BHU",
+    "start": 10.55,
+    "duration": 3.2,
+    "beats": 4,
+    "action": "jazz axel preparation and turn",
+    "subjectX": 0.5
+  },
+  "doubleHop": {
+    "video": "YRDa_0NO2U4",
+    "start": 284.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "jump-rope rebound",
+    "subjectX": 0.5
+  },
+  "moonwalk": {
+    "video": "Y3bwCsQ3DT8",
+    "start": 3.0,
+    "duration": 4.0,
+    "beats": 4,
+    "action": "backslide",
+    "subjectX": 0.5
+  },
+  "bodyWave": {
+    "video": "fd2UP1fAG9g",
+    "start": 2.1,
+    "duration": 4.5,
+    "beats": 4,
+    "action": "arched body roll",
+    "subjectX": 0.34
+  },
+  "robot": {
+    "video": "YRDa_0NO2U4",
+    "start": 254.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "Robocop segmented hits",
+    "subjectX": 0.5
+  },
+  "twist": {
+    "video": "7Aee2eDMr44",
+    "start": 76,
+    "duration": 7,
+    "beats": 4,
+    "action": "standing twist",
+    "subjectX": 0.5
+  },
+  "stomp": {
+    "video": "YRDa_0NO2U4",
+    "start": 584.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "ATL Stomp",
+    "subjectX": 0.5
+  },
+  "float": {
+    "video": "YRDa_0NO2U4",
+    "start": 520.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "Camel Walk suspended transfer",
+    "subjectX": 0.5
+  },
+  "shimmy": {
+    "video": "cO1V69vTGHo",
+    "start": 63,
+    "duration": 14,
+    "beats": 2,
+    "action": "shoulder shimmy",
+    "subjectX": 0.5
+  },
+  "slide": {
+    "video": "YRDa_0NO2U4",
+    "start": 496.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "Bart Simpson traveling groove",
+    "subjectX": 0.5
+  },
+  "freeze": {
+    "video": "YRDa_0NO2U4",
+    "start": 214.2,
+    "duration": 5,
+    "beats": 2,
+    "action": "Locked In hit and settle",
+    "subjectX": 0.5
+  },
+  "disco": {
+    "video": "ise1AAgehcQ",
+    "start": 27.0,
+    "duration": 6.0,
+    "beats": 4,
+    "action": "disco finger point",
+    "subjectX": 0.5
+  },
+  "finale": {
+    "video": "YRDa_0NO2U4",
+    "start": 999.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "TLC open-arm accent",
+    "subjectX": 0.5
+  },
+  "chillSway": {
+    "video": "YRDa_0NO2U4",
+    "start": 446.0,
+    "duration": 5.0,
+    "beats": 4,
+    "action": "The Rock relaxed weight shift",
+    "subjectX": 0.5
+  },
+  "stepTouch": {
+    "video": "GSZ7XWcId5Q",
+    "start": 15.0,
+    "duration": 6.0,
+    "beats": 4,
+    "action": "basic step-touch",
+    "subjectX": 0.5
+  },
+  "dougie": {
+    "video": "YkOSbXQu3DI",
+    "start": 18.5,
+    "duration": 6,
+    "beats": 4,
+    "action": "Dougie",
+    "subjectX": 0.5
+  },
+  "twerk": {
+    "video": "bqTsT7SRqNw",
+    "start": 4.0,
+    "duration": 6.0,
+    "beats": 4,
+    "action": "squat twerk",
+    "subjectX": 0.34
+  },
+  "grapevine": {
+    "video": "ycm8hJglEZ0",
+    "start": 5.0,
+    "duration": 6.0,
+    "beats": 8,
+    "action": "grapevine",
+    "subjectX": 0.5
+  },
+  "runningMan": {
+    "video": "jQ8Lkt7KUSo",
+    "start": 45.1,
+    "duration": 5,
+    "beats": 2,
+    "action": "Running Man, side-view split and gather",
+    "subjectX": 0.5
+  },
+  "houseJack": {
+    "video": "UPZVAe8pKhI",
+    "start": 81.0,
+    "duration": 6.0,
+    "beats": 4,
+    "action": "basic jack",
+    "subjectX": 0.5
+  },
+  "cabbagePatch": {
+    "video": "wX7gChdcVgc",
+    "start": 5.0,
+    "duration": 6.0,
+    "beats": 4,
+    "action": "Cabbage Patch",
+    "subjectX": 0.5
+  }
+}

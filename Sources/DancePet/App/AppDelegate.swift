@@ -7,10 +7,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     init(options: Options) { self.options = options }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        (window?.contentView as? PetView)?.saveRoutine()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let defaults = UserDefaults.standard
-        let petType = PetRegistry.find(options.petID ?? defaults.string(forKey: "pet") ?? "") ?? PetRegistry.all[0]
-        audio = options.fakeBPM.map { FakeAudio(bpm: $0) } ?? SystemAudio()
+        let petType = PetRegistry.find(options.petID ?? (options.demo ? "chomper" : defaults.string(forKey: "pet") ?? "")) ?? PetRegistry.all[0]
+        let bpm = options.fakeBPM ?? (options.demo ? 120 : nil)
+        audio = bpm.map { FakeAudio(bpm: $0) } ?? SystemAudio()
 
         let saved = defaults.double(forKey: "scale")
         let scale = saved > 0 ? saved : 1
@@ -26,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
 
         let view = PetView(audio: audio, pet: petType.init())
+        view.engine.manualMove = options.move
         view.scale = scale
         window.contentView = view
         window.setFrameAutosaveName("DancePetWindow")   // remembers where you dragged it
@@ -33,5 +39,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.orderFrontRegardless()
 
         audio.start()
+        if options.demo { view.openStudio(touring: options.move == nil) }
     }
 }

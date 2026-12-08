@@ -21,6 +21,12 @@ struct DanceState {
     /// Seconds since someone last clicked the pet.
     var sinceBoop: Double
 
+    /// The current whole-pet move and its audio drivers.
+    var move: DanceMove = .kickBounce
+    var audio = DanceAudio()
+    var moveBlend = 0.0
+    var motion: DanceMotion?
+
     /// True when no music has played for a while.
     var isAsleep: Bool { awake < 0.35 }
     /// 0 at the beat, 1 when the next beat is due.
@@ -44,6 +50,9 @@ protocol Pet: AnyObject {
 
     init()
 
+    func makeRoutine() -> PetRoutine?
+    func animatesBody(for move: DanceMove) -> Bool
+
     /// Draw one frame. The canvas is `PetCanvas.size` points (200 x 250), origin at the bottom-left,
     /// and is cleared before every frame. Keep the pet's feet near y = 0.
     func draw(in g: CGContext, dance: DanceState)
@@ -56,6 +65,8 @@ protocol Pet: AnyObject {
 }
 
 extension Pet {
+    func animatesBody(for move: DanceMove) -> Bool { self is any RiggedPet }
+    func makeRoutine() -> PetRoutine? { nil }
     func beat(_ dance: DanceState) {}
     func booped(_ dance: DanceState) {}
 }
