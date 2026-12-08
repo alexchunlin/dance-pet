@@ -23,18 +23,13 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
 
-## Thor on macOS and Linux
+## Thor on macOS
 
 Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
 
-| macOS | Linux |
-|---|---|
-| `swift run DancePet --pet thor` | `./linux/dance-pet` |
-| Uses ScreenCaptureKit’s system playback stream. | Uses the current default output’s PulseAudio monitor, including PipeWire-Pulse. |
+Run `swift run DancePet --pet thor` and play a song through your Mac’s speakers or headphones. ScreenCaptureKit supplies the playback audio. Select **Screen & System Audio Recording** when macOS requests permission. Microphone access is unnecessary.
 
-On Linux, install GTK 3, Python GI/Cairo and the PulseAudio utilities (Ubuntu/Debian: `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 pulseaudio-utils`). Thor follows playback through your speakers or headphones and settles when playback goes quiet. He opens on the secondary display when available. Right-click to preview the animation or quit.
-
-Pass `--claude` on either platform to have Thor follow local Claude Code activity instead. This mode reads the live session status files written by recent Claude Code versions. For thunder when you submit a Claude prompt, run `./scripts/install-thunder-hook` once.
+Pass `--claude` to have Thor follow local Claude Code activity instead. This mode reads the live session status files written by recent Claude Code versions. For thunder when you submit a Claude prompt, run `./scripts/install-thunder-hook` once.
 
 ## What the engine can do
 
