@@ -2,10 +2,10 @@
 
 Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
 
-| Chomper | Visor | Orbit Sprout |
-|:-:|:-:|:-:|
-| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
-| `chomper` | `visor` | `astronaut` |
+| Chomper | Visor | Orbit Sprout | Thor |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> | <img src="docs/pets/thor-dance.gif" width="110" alt="Thor throwing and recalling Mjolnir"> |
+| `chomper` | `visor` | `astronaut` | `thor` |
 
 ## Try it
 
@@ -22,6 +22,14 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 **To dance to your music**, run `swift run DancePet` and play a song. This starts in automatic mode. When macOS prompts you, grant Screen & System Audio Recording access to the terminal app you used, then quit and reopen that terminal. Dance Pet uses ScreenCaptureKit’s audio output. Right-click the pet to switch character, resize it, open Dance Studio, or quit. Drag it to place it on your desktop, and click to boop it.
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
+
+## Thor on macOS
+
+Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
+
+Run `swift run DancePet --pet thor` and play a song through your Mac’s speakers or headphones. ScreenCaptureKit supplies the playback audio. Select **Screen & System Audio Recording** when macOS requests permission. Microphone access is unnecessary.
+
+Pass `--claude` to have Thor follow local Claude Code activity instead. This mode reads the live session status files written by recent Claude Code versions. For thunder when you submit a Claude prompt, run `./scripts/install-thunder-hook` once.
 
 ## What the engine can do
 

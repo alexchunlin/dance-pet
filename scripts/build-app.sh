@@ -14,7 +14,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/DancePet"
 mkdir -p "$APP/Contents/Resources"
-cp Sources/DancePet/Resources/motion.json "$APP/Contents/Resources/"
+cp Sources/DancePet/Resources/{motion.json,thor-dance.png,thunder.wav} "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
