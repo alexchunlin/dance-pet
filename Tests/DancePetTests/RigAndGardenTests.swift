@@ -40,7 +40,7 @@ final class RigAndGardenTests: XCTestCase {
                     let lower = hypot(hypot(limb.tip.x-limb.joint.x, limb.tip.y-limb.joint.y), limb.depth)
                     XCTAssertEqual(upper, limb.limb.upper, accuracy: 1e-6)
                     XCTAssertEqual(lower, limb.limb.lower, accuracy: 1e-6)
-                    if limb.limb.role == .foot {
+                    if limb.limb.role == .foot && m.floorwork.weight == 0 {
                         let foot = limb.limb.side < 0 ? m.leftFoot : m.rightFoot
                         let reach = limb.limb.upper + limb.limb.lower
                         XCTAssertEqual(limb.tip.x, limb.limb.restFootX(in: m) + foot.x*reach*rig.strideScale, accuracy: 1e-6, "\(d.move) frame \(i) side \(limb.limb.side) hip \(limb.limb.socket) foot \(foot)")

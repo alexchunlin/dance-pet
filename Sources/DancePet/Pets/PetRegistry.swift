@@ -2,10 +2,7 @@
 enum PetRegistry {
     static let all: [Pet.Type] = [
         Chomper.self,
-        Boxy.self,
         Visor.self,
-        Hound.self,
-        Finch.self,
         Astronaut.self,
     ]
 

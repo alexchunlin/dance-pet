@@ -1,249 +1,163 @@
 # Dance Pet
 
-A little creature that sits on your Mac desktop and dances to whatever your computer is playing: Spotify, YouTube Music, a game, anything. It hears the audio before it goes to your speakers or Bluetooth headphones, so there's nothing to set up.
+Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
 
-Everyone can add their own pet. Pick one from the right-click menu.
+| Chomper | Visor | Orbit Sprout |
+|:-:|:-:|:-:|
+| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
+| `chomper` | `visor` | `astronaut` |
 
-| Chomper | Visor | Copper Hound | Ribbon Finch | Boxy | Orbit Sprout |
-|:-:|:-:|:-:|:-:|:-:|:-:|
-| <img src="docs/pets/chomper.png" width="95"> | <img src="docs/pets/visor.gif" width="95"> | <img src="docs/pets/hound.png" width="95"> | <img src="docs/pets/finch.png" width="95"> | <img src="docs/pets/boxy.png" width="95"> | <img src="docs/pets/astronaut.png" width="95"> |
-| `chomper` | `visor` | `hound` | `finch` | `boxy` | `astronaut` |
+## Try it
 
-## What you need
-
-- A Mac on macOS 14 or newer
-- Swift 5.9 or newer: install Xcode, or just the command line tools with `xcode-select --install`
-
-## Try all 28 dances
+You need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`), then run the silent demo.
 
 ```bash
-swift run DancePet --demo
+git clone https://github.com/alexchunlin/dance-pet.git
+cd dance-pet
+swift run DancePet --demo --pet visor
 ```
 
-Chomper appears with the Dance Studio panel. The silent tour spends five seconds on each move and loops after 140 seconds. Pick a move to hold it, pick **Automatic choreography** to let the simulated track drive the selection, or click **Tour all 28** to start over. Add `--pet boxy` or `--pet visor` to try the same choreography on a different pet.
+Dance Studio opens alongside the pet. Pick a move to hold it, try a themed tour, or select **Automatic choreography** to let the simulated track drive the move selection. The demo uses a simulated beat and requires no audio-capture permission. To jump straight to the Shoot, run `swift run DancePet --demo --pet astronaut --move daBlocBoy`.
 
-| | Moves in tour order |
+**To dance to your music**, run `swift run DancePet` and play a song. When macOS prompts you, grant Screen & System Audio Recording access to the terminal app you used, then quit and reopen that terminal. Dance Pet uses ScreenCaptureKit’s audio output. Right-click the pet to switch character, resize it, open Dance Studio, or quit. Drag it to place it on your desktop, and click to boop it.
+
+**To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
+
+## What the engine can do
+
+| Capability | Where to see it |
+|---|---|
+| Follow a song | Dance Studio meters show kick, snare, hi-hat, bass, vocal-range energy, treble, onsets and brightness. These are estimates from the mix. A guitar can also register in the vocal range. |
+| Choose choreography | Sustained passages favor sways and rib slides. Busy hats over bass can trigger Dougie or Squat Twerk. Driving percussion brings out running steps, turns and breaking. The director selects on phrase boundaries and tracks recent moves. |
+| Retarget 41 moves | Visor and Orbit Sprout share a score. Two-bone inverse kinematics (IK) places each character’s hands and feet using its own segment lengths. Compare the planted foot in Running Man, the supporting palm in a CC Kick-Out, and the chest-to-ankle wave in The Worm. [Full comparison reel](docs/pets/dance-reel.mp4) |
+| Show turns and isolations | Hips, ribs and head can face different directions. Eight views, knee bends and independent shoulder movement let a skin show its side and back. [Directional sheet](docs/pets/directional-views.png) · [Turns and hips](docs/pets/turns-and-hips.mp4) · [Hip-hop isolations](docs/pets/isolations.mp4) |
+| Handle props and longer actions | Lighter Sway strikes a lighter and carries it in the raised hand. Chomper starts planting after three minutes in one spot and can grow four companions. Right-click Chomper and choose **Preview a planting** to see the sequence. [Party and breaking tour](docs/pets/party-and-breaking.mp4) |
+
+<details>
+<summary>All 41 moves in Dance Studio tour order</summary>
+
+| Tour position | Moves |
 |---|---|
 | 1–5 | Kick Bounce, Snare Snap, Hi-Hat Shuffle, Bass Roll, Vocal Sway |
 | 6–10 | Treble Twinkle, Onset Pop, Bright Spin, Double Hop, Moonwalk |
 | 11–15 | Body Wave, Robot, Twist, Stomp, Float |
 | 16–20 | Shimmy, Slide, Freeze Frame, Disco, Confetti Finale |
-| 21–24 | Chill Sway, Step Touch, Dougie, Squat Twerk |
-| 25–28 | Grapevine, Running Man, House Jack, Cabbage Patch |
+| 21–25 | Chill Sway, Step Touch, Dougie, Squat Twerk, Grapevine |
+| 26–30 | Running Man, House Jack, Cabbage Patch, Chest Hit, Rib Slide |
+| 31–35 | Fresno, Boogaloo Roll Walk, Down Lock, Da Bloc Boy (Shoot), The Sprinkler |
+| 36–40 | Toprock Cross Step, CC Kick-Out, Overhead Clap, Lighter Sway, The Worm |
+| 41 | Toe-Heel |
 
-**Automatic choreography** listens over several seconds and shows its current mood in Dance Studio. Sparse attacks favor a chill sway, even on a loud sustained passage. Strong bass with busy hats and a spaced snare favors Dougie and Squat Twerk. Driving percussion favors House Jack and Running Man. Each mood has a short repertoire, a repeat penalty and a phrase length. A two-beat Step Touch connects a traveling move to or from a low twerk stance. These are musical heuristics, so different genres with similar drum patterns can share moves. The [100-move research catalog](docs/dance-references.md) links the teachers, demonstrations, and syllabi used for the designs.
+The tour spends five seconds on each move. Use the picker to stay on one move while you work on your skin. [Running Man on Visor and Orbit Sprout](docs/pets/running-man.gif)
 
-For your own music, run `swift run DancePet`, play a track, then right-click the pet and choose **Open Dance Studio…**. The meters show kick, snare, hi-hat, bass, vocal estimate, treble, onset (a new sound starting), and brightness. These are estimates from the mixed audio. A guitar or keyboard in the vocal range can move the vocal meter too.
+</details>
 
-Preview a specific move with `swift run DancePet --demo --pet astronaut --move runningMan`. [Running Man on Visor and Orbit Sprout](docs/pets/running-man.gif)
+Each move has a dancer reference under **Watch dancer reference ↗** in Dance Studio. The app samples bundled joint measurements in beat time. The tracking audit gives the source passages and joint coverage. To rebuild them, place the source videos in one directory as `<video ID>.mp4`, install ffmpeg and uv, and run `uv run --with numpy python scripts/motion/build.py /path/to/videos` on macOS. [Tracking audit](docs/motion-tracking.md) · [Video IDs](scripts/motion/references.json) · [100-move research catalog](docs/dance-references.md)
 
-## Run it
+## Make a pet that uses the engine
 
-```bash
-git clone git@github.com:alexchunlin/dance-pet.git
-cd dance-pet
-swift run DancePet --fake-bpm 120
-```
+A custom pet compiles into the Swift app. It needs a character file and one registry entry. The example below draws a small signal lamp with articulated limbs. Once registered, it can perform every move in Dance Studio.
 
-The first build takes about a minute; after that, rebuilds take a few seconds. `--fake-bpm` makes the pet dance to a fake metronome, so it needs no permissions and no music playing. It's the mode you'll use most while making a pet.
+### 1. Draw your character on a rig
 
-To dance to real music, drop the flag:
-
-```bash
-swift run DancePet
-```
-
-macOS will ask to let **your terminal app** (Terminal, iTerm, VS Code…) record the screen and system audio. That's how the pet hears your music; it never records the screen. Allow it, then quit and reopen the terminal, because macOS only applies the permission after a restart.
-
-Using the pet:
-- **Drag** it anywhere. It remembers where you leave it.
-- **Click** it to boop it.
-- **Right-click** to switch pets, change the size, or quit. There's no Dock icon.
-- Press **Ctrl-C** in the terminal to stop a dev run.
-
-## Dancer references
-
-[Watch the full comparison reel](docs/pets/dance-reel.mp4). Each move gets four seconds at 120 BPM, starting with Running Man. The left panel draws the measured joints from the source video. The other two panels use the same Visor and Orbit Sprout renderers as the desktop app. Choose **Watch dancer reference ↗** in Dance Studio to open the example for the current move. The [tracking audit](docs/motion-tracking.md) links directly to each dancer and lists the exact passage.
-
-The shared score samples a dancer’s wrists, elbows, shoulder line, hips, knees and ankles in beat time. The IK solver fits those measurements to each pet. The score keeps step contacts and adds kick and snare accents. Running Man reserves a grounded shoe for the backslide, the Twist pivots on planted feet, and Bright Spin uses shoulder separation and ankle lift for its turn and jump. Disco and Shimmy use close-up upper-body tracks with procedural feet.
-
-To rebuild the motion data on macOS, place each reference video in a directory as `<video ID>.mp4` using the IDs in [references.json](scripts/motion/references.json). With Xcode command line tools, ffmpeg and uv installed, run `uv run --with numpy python scripts/motion/build.py /path/to/videos`. This reruns Apple Vision, rebuilds the motion resource and writes the tracking audit. The shipped app reads the joint data offline.
-
-## Turns and hip movement
-
-Choose **Tour turns & hips** in Dance Studio to loop through Bright Spin, Squat Twerk, Body Wave, House Jack, and Running Man. Watch how the astronaut’s visor gives way to the backpack during the turn, and how the hips rise against a steadier chest in the squat. [20-second playback](docs/pets/turns-and-hips.mp4) · [Eight views of all six pets](docs/pets/directional-views.png)
-
-The score gives the hips and ribs separate headings, plus hip lift, roll, backward travel and torso pitch. These depth cues are authored over the 2D dancer tracks. A skin can read the continuous heading or select one of eight directions, in 45-degree increments, from `pose.body.ribs.octant`. Use `pose.body.hips` for trousers, tail, or boots, and `nearSide` to decide which limbs to draw in front. [BodyMovement.swift](Sources/DancePet/Core/BodyMovement.swift)
-
-## Skeletons and IK
-
-Run `swift run DancePet --pet visor` and play music to see the white-suited procedural dancer. Use `--fake-bpm 120` for a silent practice beat. The preview GIF above is rendered from the same solver as the desktop pet.
-
-[DanceScore.swift](Sources/DancePet/Core/DanceScore.swift) plans a landing for each step and retains the other foot’s stage position. Its beat clock adjusts toward incoming beats while the current step finishes. The selected move, energy and audio envelopes shape crossing steps, traveling steps, knee lifts, shuffles, pivots, glides and arm accents. Bass deepens the dip, kicks raise the stepping foot, and snares sharpen the hand accents.
-
-[CharacterRig.swift](Sources/DancePet/Core/CharacterRig.swift) maps these normalized targets onto each character’s proportions. It fits the pelvis to reachable contacts, counter-rotates the chest, and solves each two-bone chain. Humanoid knees can swing toward the camera during a turn. The projected bones appear shorter while their spatial lengths stay fixed.
-
-To add a skin, conform to `RiggedPet`, choose `.biped`, `.compact`, `.quadruped` or `.winged`, and implement `draw(in:pose:dance:)`. Draw limbs through their `start`, `joint`, and `tip` points. Draw body geometry with `pose.torso` and upper-body geometry with `pose.chest`. For a custom rig, declare sockets, rest endpoints, segment lengths, bend directions and gait sides. Feet with the same gait side step together. [Visor.swift](Sources/DancePet/Pets/Visor.swift) draws a pixel skin over the biped. [RigPets.swift](Sources/DancePet/Pets/RigPets.swift) adapts the score to paws and wings. Chomper uses the two-bone solver directly to bend its stalk from a fixed socket in its pot.
-
-## Chomper’s garden
-
-Leave Chomper in one spot for three minutes. A vine slides out a pot, tosses a seed, and grows a companion over 16 seconds. Chomper starts the next pot after two more minutes, growing up to four companions. Moving the window restarts the current planting cycle and carries the grown companions along. Progress counts while Chomper is active, even in silence, and resumes when you return. Right-click Chomper and choose **Preview a planting** to see the sequence immediately. The preview leaves your saved garden intact.
-
-Other pets can opt into long-running behavior by implementing `makeRoutine()`. The view advances the routine independently of audio, tells it when the pet moves, and draws it in stage coordinates after the dance. [PlantGarden.swift](Sources/DancePet/Pets/PlantGarden.swift) includes the progression, persistence, and preview.
-
-## Make your own pet
-
-A pet is one Swift file in `Sources/DancePet/Pets/` with a class that draws one frame. The app calls it 60 times a second with a `DanceState` that says what the music is doing.
-
-### 1. Copy the starter pet
-
-```bash
-cp Sources/DancePet/Pets/Boxy.swift Sources/DancePet/Pets/MyPet.swift
-```
-
-Rename the class and fill in the three names at the top:
+Create `Sources/DancePet/Pets/Beacon.swift` and paste the following code. Give your character a unique lowercase `id`, a menu name and your author handle.
 
 ```swift
-final class MyPet: Pet {
-    static let id = "mypet"              // lowercase, no spaces; used by --pet
-    static let displayName = "My Pet"    // shown in the right-click menu
+import Cocoa
+
+final class Beacon: RiggedPet {
+    static let id = "beacon"
+    static let displayName = "Beacon"
     static let author = "your-github-handle"
+    static let rig = CharacterRig.biped
 
-    init() {}
+    func draw(in g: CGContext, pose: RigPose, dance: DanceState) {
+        let shell = NSColor(hex: 0x227c83)
+        let lens = dance.isBooped ? NSColor.white : NSColor(hex: 0xffc857)
+        let nearSide = pose.body.ribs.nearSide
 
-    func draw(in g: CGContext, dance d: DanceState) {
-        // draw here
+        func drawLimb(_ part: LimbPose) {
+            g.setStrokeColor(shell.cgColor)
+            g.setLineWidth(part.limb.role == .foot ? 10 : 7)
+            g.setLineCap(.round)
+            g.setLineJoin(.round)
+            g.beginPath()
+            g.addLines(between: [part.start, part.joint, part.tip])
+            g.strokePath()
+            Draw.ellipse(g, part.tip.x, part.tip.y, 12, 9, fill: lens)
+        }
+
+        for part in pose.limbs where part.limb.role == .foot || part.limb.side != nearSide {
+            drawLimb(part)
+        }
+
+        g.saveGState()
+        g.concatenate(pose.chest)
+        Draw.ellipse(g, 100, 129, 48, 69, fill: shell)
+        Draw.ellipse(g, 100, 166, 44, 39, fill: shell)
+        if pose.body.head.frontal > 0 {
+            let eyeX = 100 + 12 * pose.body.head.lateral
+            Draw.ellipse(g, eyeX, 168, 19, dance.isAsleep ? 3 : 13, fill: lens)
+        }
+        g.restoreGState()
+
+        for part in pose.limbs where part.limb.role == .hand && part.limb.side == nearSide {
+            drawLimb(part)
+        }
     }
 }
 ```
 
+The transparent canvas is **200 × 250 points**, with the origin at the bottom left. Each solved limb already has a socket (`start`), elbow or knee (`joint`), and hand or foot (`tip`) in drawing coordinates. Apply `pose.chest` to upper-body artwork and `pose.torso` to pelvis artwork. The rig’s draw wrapper applies the stage transform for floorwork. Visor shows how to layer clothing over the joints. [Character rig](Sources/DancePet/Core/CharacterRig.swift) · [Visor skin](Sources/DancePet/Pets/Visor.swift)
+
 ### 2. Register it
 
-Add one line at the end of the list in [`Sources/DancePet/Pets/PetRegistry.swift`](Sources/DancePet/Pets/PetRegistry.swift):
+Append `Beacon.self` to `PetRegistry.all`. The same list supplies the right-click menu, `--pet`, `--list` and snapshot rendering. [PetRegistry.swift](Sources/DancePet/Pets/PetRegistry.swift)
 
 ```swift
-    static let all: [Pet.Type] = [
-        Chomper.self,
-        Boxy.self,
-        MyPet.self,
-    ]
+static let all: [Pet.Type] = [
+    Chomper.self,
+    Visor.self,
+    Astronaut.self,
+    Beacon.self,
+]
 ```
 
-### 3. Iterate
+### 3. Check it in motion
 
 ```bash
-swift run DancePet --fake-bpm 120 --pet mypet
+swift run DancePet --list
+swift run DancePet --demo --pet beacon --move runningMan
 ```
 
-Edit, press Ctrl-C, run again. To see every pose at once without waiting for the right moment, render snapshots:
+In Dance Studio, try **Bright Spin** to check your layer order and **The Worm** to see whether the head and limbs clear the floor. Press **Ctrl-C** to stop the app, edit your skin, and rerun. For repeatable stills and a test run, run these commands.
 
 ```bash
-swift run DancePet --snapshot snapshots --pet mypet
-open snapshots
+swift run DancePet --pet beacon --snapshot snapshots
+open snapshots/beacon-groove.png
+swift test
 ```
 
-That writes `mypet-asleep.png`, `-groove`, `-beat`, `-loud` and `-booped`.
+The snapshot command writes asleep, groove, beat, loud and booped poses. For a silent fixed tempo, use `swift run DancePet --fake-bpm 90 --pet beacon`. To check the same pet against a real track, use `swift run DancePet --pet beacon`.
 
-### The canvas
+### 4. Adapt the example to your art
 
-- You draw into a **200 × 250 point** canvas with the origin at the **bottom-left** (y goes up). Keep the pet's feet near `y = 0` so it sits on the Dock.
-- The canvas is cleared before every frame. Anything outside it is cut off, so leave room above the pet for jumps and particles.
-- `g` is a normal Core Graphics `CGContext`. Anything Core Graphics can draw works. The pet's window is transparent, so don't fill the background.
+- **Different proportions or anatomy.** The engine includes `.biped`, `.compact`, `.quadruped` and `.winged` skeletons. Pick the roles your skin draws, or define a `CharacterRig` with custom shoulder and hip sockets, rest tips, segment lengths, bend directions and sides. Limbs with the same gait side step together. Orbit Sprout defines its own proportions and draws pixel sleeves and boots around the solved joints. [Astronaut.swift](Sources/DancePet/Pets/Astronaut.swift)
+- **Directional art.** Use `pose.body.hips` for the lower body, `pose.body.ribs` for the chest and `pose.body.head` for the face. Each provides an `octant` for eight-direction art and `nearSide` for drawing order. [BodyMovement.swift](Sources/DancePet/Core/BodyMovement.swift)
+- **Music reactions.** Use `dance.audio.bass` for a pulse, `dance.audio.vocal` for mouth movement, and `dance.awake` to fade into an idle pose. `dance.time` is the animation clock. Implement `beat(_:)` or `booped(_:)` to spawn a particle once per event. [Pet.swift](Sources/DancePet/Core/Pet.swift)
+- **Pixel or non-humanoid characters.** Draw using Core Graphics or build a 40 × 50 `PixelCanvas` and call `render(in:)`. A skin can also conform directly to `Pet` and implement `draw(in:dance:)`. Chomper uses that path for its potted body, solved stalk and leaf gestures. [Drawing helpers](Sources/DancePet/Core/Drawing.swift) · [Chomper.swift](Sources/DancePet/Pets/Chomper.swift)
+- **Persistent behavior.** Implement `makeRoutine()` to return a `PetRoutine`. The view advances its clock independently of the music, calls `relocated()` when the pet moves and draws the routine after the dance. Store any progress your character should remember. [Routine interface](Sources/DancePet/Core/PetRoutine.swift) · [Chomper’s garden](Sources/DancePet/Pets/PlantGarden.swift)
 
-### `DanceState`: what the music is doing
+### Contribute your pet
 
-| Field | Range | What it's for |
-|---|---|---|
-| `time` | seconds | Animation clock. Use it instead of `Date()` so snapshots come out the same every time. |
-| `level` | 0…1 | How loud the music is right now, smoothed. Mouth size, glow, wiggle amount. |
-| `awake` | 0…1 | 1 while music plays; fades to 0 a few seconds after it stops. Blend between dancing and idle. |
-| `audio` | normalized signals | Use `audio.vocal` for mouth movement, `audio.hiHat` for quick accents, or `audio.bass` for sway. |
-| `move` | DanceMove | The currently selected choreography. |
-| `isAsleep` | Bool | `awake < 0.35`. Show a sleeping pose. |
-| `hop` | 0…1 | Jump curve: rises after each beat and lands on the next one. Already scaled by beat strength and `awake`. |
-| `landing` | 0…1 | Spike right on the beat that dies away fast. Squash-and-stretch, impacts, flashes. |
-| `side` | +1 / −1 | Flips on every beat. Lean, step, wave or look left and right. |
-| `beatPhase` | 0…1 | Where we are between this beat and the next. |
-| `sinceBeat` | seconds | Time since the last beat, for your own timing. |
-| `beatInterval` | seconds | Estimated time between beats (0.5 = 120 BPM). |
-| `beatStrength` | 0…1 | How hard the last beat hit. |
-| `beatCount` | Int | Counts beats. `beatCount % 4 == 0` gives you the start of a bar. |
-| `isBooped` / `sinceBoop` | Bool / seconds | Someone just clicked the pet. |
+Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
 
-Two optional hooks run once per event, which is the place to spawn particles:
+## Inside the engine
 
-```swift
-func beat(_ d: DanceState) { /* every beat */ }
-func booped(_ d: DanceState) { /* every click */ }
-```
-
-Keep particles in an array on your class, remove the old ones in `draw`, and use `d.time` for their age. `Chomper` does this with music notes.
-
-### Two drawing styles
-
-**Vector:** draw with Core Graphics directly. `Draw.ellipse(...)` and `Draw.text(...)` are small helpers. See [`Boxy.swift`](Sources/DancePet/Pets/Boxy.swift).
-
-**Pixel art:** build each frame on a `PixelCanvas`, a 40 × 50 grid of 5-point pixels, then call `render(in: g)`. It has `set`, `hline`, `ellipse` and `sprite`. Sprites are lists of strings, and each character maps to a color through a palette:
-
-```swift
-let leaf = ["...hgg",
-            ".hggd.",
-            "ggd..."]
-cv.sprite(leaf, x: 22, top: 17, palette: ["g": 0x3fae4a, "h": 0x7bd36b, "d": 0x2a7a35])
-```
-
-Move things in whole pixels so the art stays crisp. See [`Chomper.swift`](Sources/DancePet/Pets/Chomper.swift).
-
-### Tips
-
-- Give the pet three looks: **asleep**, **grooving** and **booped**. Blend with `awake` so it wakes up and dozes off smoothly instead of snapping.
-- Small amounts of motion read best. A 5–10° lean and a 30–50 point hop already look like dancing.
-- Colors: `NSColor(hex: 0xe2683c)`.
-- Real songs are messier than the fake metronome. Check your pet with `swift run DancePet` and some actual music before opening a PR.
-
-## Opening a pull request
-
-1. Make a branch: `git switch -c pet/mypet`.
-2. Keep it to **one pet per PR**: your new file in `Pets/`, the one line in `PetRegistry.swift`, and a snapshot.
-3. Add a picture for the README: `swift run DancePet --snapshot snapshots --pet mypet`, then copy `snapshots/mypet-groove.png` to `docs/pets/mypet.png` and add a column to the table at the top of this README.
-4. Make sure `swift build` passes with no errors.
-5. Open the PR and fill in the template.
-
-**Original pets only:** no characters from games, shows or brands, even redrawn. Make something of your own.
-
-Want to change the shared parts (the audio, the beat detection, `DanceState`, the window)? Open an issue first so we can talk it over. Every pet depends on them.
-
-## Build the real app
-
-When you want the pet running all the time instead of from a terminal:
-
-```bash
-scripts/build-app.sh --install
-```
-
-That builds `build/Dance Pet.app` and copies it to `/Applications`, where Spotlight finds it. The app asks for Screen & System Audio Recording permission for itself the first time it runs, then restarts on its own once you allow it.
-
-### If the permission prompt keeps coming back
-
-The app is signed ad hoc (no Apple developer account), so macOS treats every rebuild as a brand-new app and forgets the old permission. After rebuilding, clear the old entries and allow it once more:
-
-```bash
-tccutil reset ScreenCapture dev.local.dancepet
-```
-
-## How it works
-
-```
-Sources/DancePet/
-  main.swift            starts the app or runs --list / --snapshot
-  App/                  window, right-click menu, command-line options, snapshots
-  Audio/SystemAudio     captures system audio with ScreenCaptureKit
-  Audio/AudioAnalyzer   measures frequency bands and estimates musical events
-  Audio/FakeAudio       the --fake-bpm metronome
-  Core/DanceEngine      turns beats into a smooth DanceState every frame
-  Core/Pet              the Pet protocol and DanceState
-  Core/Drawing          color, vector and PixelCanvas helpers
-  Pets/                 one file per pet, plus PetRegistry
-```
-
-The dance engine combines beat timing with the audio estimates to choose choreography. Pets can use the same signals to animate individual features.
+| Component | Responsibility |
+|---|---|
+| [AudioAnalyzer](Sources/DancePet/Audio/AudioAnalyzer.swift) | Extracts live envelopes and beat evidence from system audio. |
+| [MusicDirector](Sources/DancePet/Core/MusicDirector.swift) | Classifies the section and chooses the next phrase. |
+| [DanceScore](Sources/DancePet/Core/DanceScore.swift) | Samples dancer measurements, schedules foot contacts and adds musical accents. |
+| [CharacterRig](Sources/DancePet/Core/CharacterRig.swift) | Fits the pelvis to the contacts, solves limb targets and applies floorwork. |
+| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines. |

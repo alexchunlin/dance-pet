@@ -8,7 +8,7 @@ final class Astronaut: RiggedPet {
         RigLimb(.foot, 115, 57, 126, 12, 26, 26, bend: 1, side: 1),
         RigLimb(.hand, 67, 94, 44, 51, 27, 26, bend: 1, side: -1),
         RigLimb(.hand, 133, 94, 156, 51, 27, 26, bend: -1, side: 1)
-    ])
+    ], overheadShoulderLift: 38)
 
     // k outline, w ivory ceramic, s shadow, a safety orange, v/b/g visor glass,
     // i ice-blue fracture, p fractured seal, l/m/h leaf shadow, green and light.
@@ -18,59 +18,43 @@ final class Astronaut: RiggedPet {
         "p": 0x343043, "l": 0x245642, "m": 0x62ad57, "h": 0xc8e976
     ]
 
-    private static let helmet = [
-        ".......kkkkkkpkk......",
-        ".....kwwwwwwkpkwwk....",
-        "....kwwwsswwkpkkwwk...",
-        "...kwwwkkkkkkipkkwwk..",
-        "..kwwkkgggbbbiibbkwsk.",
-        ".kwwkgiigbbbbbvibvkwsk",
-        ".ksskgggbbbbbbiivvkwsk",
-        "kasskbbbbbbbbivivvkwsk",
-        "kaaskbbbbbvvivvvivkwsk",
-        "kasskbvvvvvvvvvvvikssk",
-        ".ksskvvvvvvvvvvvvvkssk",
-        ".kwwskvvvvbbbbvvvkssk.",
-        "..kwwskkkgggggkkkssk..",
-        "...kwwwsssssssssssk...",
-        "....kkwwwsssssskkk....",
-        "......kkkaaakkk......."
-    ]
-    // Authored at the same collar height. The seal column follows the crack as the head turns.
+    // Each view sits on the collar. The seal column anchors the sprout to the crack.
     private static let helmets: [(rows: [String], seal: Int)] = [
-        (helmet, 13),
         ([
-            ".......kkkkkkpkk......", ".....kwwwwwskpkwsk....", "....kwwwssskkpkkwwk...",
-            "...kwwsskggggipkkwwk..", "..kwwsskgggbbiivvkwwk.", ".kwwssskgiigbbivvvkwsk",
-            ".kasssskggbbbbivvvkwsk", "kassksskbbbbbiivvvvkss", "kaakssskbbbvivvvvvvkss",
-            "kassssskvvvvvvvvvvvkss", ".kssssskvvvvvvvvvvkssk", ".kwwsssskbbbbbvvvkssk.",
-            "..kwwwssskkggggkkssk..", "...kwwwsssssssssssk...", "....kkwwwsssssskkk....",
-            "......kkkaaakkk......."
-        ], 13),
+            "......kkkkpkk.....", "....kwwwwwkkwwk...", "...kwwwswwkkkwwk..",
+            "..wwkkggbbbibbkwk.", ".kwkgiibbbbvibvksk", ".kskgggbbbbiivvksk",
+            "kaskbbbbbbbvivvksk", "kaskbbbbvvivvivksk", "kaskbvvvvvvvvviksk",
+            ".kskvvvvvvvvvvvksk", "..wwskkggggkkkss..", "..kwwwsssssssssk..",
+            "...kkwwssssskkk...", ".....kkaaakk......",
+        ], 10),
         ([
-            ".......kkkkkpkk.....", ".....kwwwwskpkwk....", "....kwwwwsskpkkwk...",
-            "...kwwwsssskggipkk..", "..kwwwssssskggbivvk.", ".kwwsskakksskgbivvvk",
-            ".kwwskasaksskgbiivvk", "kwwsskasaksskbbiivvk", "kssssskakssskbbvivvk",
-            "kssssssssssskvvvvvvk", ".ksswwsssssskvvvvvkk", ".kwswwwsssssskbvvkk.",
-            "..kwwwwssssssskkksk.", "...kwwwssssssssssk..", "....kkwwwssssskk....",
-            "......kkkaaakkk....."
-        ], 12),
+            "......kkkkpkk.....", "....kwwwwskkwsk...", "...kwwwsskkkkwwk..",
+            "..wwsskggbbivvkwk.", ".kwssskiigbivvvksk", ".ksssskgbbbivvvksk",
+            "kasksskbbbbivvvvss", "kakssskbbvivvvvvss", "kasssskvvvvvvvvvss",
+            ".ksssskvvvvvvvvksk", "..wwwsskkgggkkss..", "..kwwwsssssssssk..",
+            "...kkwwssssskkk...", ".....kkaaakk......",
+        ], 10),
         ([
-            ".......kkkkpkk.......", ".....kwwwwkpkswk.....", "....kwwwwwkpkksswk...",
-            "...kwwwsswskpwssswk..", "..kwwsswwwwssssssswk.", ".kwwsswwwwwwsskaksvvk",
-            ".kwsswwwwwwwskasakvvk", "kwwsswwwwwwwskasakvvk", "ksssswwwwwwssskaksvvk",
-            "ksssssssssssssssssvvk", ".ksskkkkkkkkksssssvk.", ".kwskasssssakssssskk.",
-            "..kwskkkkkkkssssskk..", "...kwwwwsssssssskk...", "....kkwwsssssskkk....",
-            "......kkkaaakkk......"
-        ], 11),
+            "......kkkpkk....", "....kwwwskkwk...", "...kwwwsskkkwk..",
+            "..wwwsssskgbivk.", ".kwsskkkssgbivvk", ".kwskaakssgbiivk",
+            "kwsskaakssbbiivk", "ksssskksssbbvivk", "ksssssssssvvvvvk",
+            ".kswwsssssvvvvkk", "..wwwwssssskkkk.", "..kwwwssssssss..",
+            "...kkwwsssskk...", ".....kkaaakk....",
+        ], 9),
         ([
-            ".......kkkkpkkkk......", ".....kwwwwkpkswwsk....", "....kwwwwwkpkkwwwsk...",
-            "...kwwsswwskpwwwwssk..", "..kwwswwwwwwwwwwwsssk.", ".kwwswwwwwsssswwwwsssk",
-            ".kaswwwwwswwwwswwwssak", "kaaswwwwwswwwwswwwsaak", "kassswwwwwsssswwwsssak",
-            "kassssssssssssssssssak", ".kssskkkkkkkkkkkksssk.", ".kwsskasassssasaksssk.",
-            "..kwwskkkkkkkkkksssk..", "...kwwwsssssssssssk...", "....kkwwwsssssskkk....",
-            "......kkkaaakkk......."
-        ], 11)
+            "......kkkpk......", "....kwwwkpkwk....", "...kwwwwkpksswk..",
+            "..wwsswwwssssssk.", ".kwsswwwwwskaksvk", ".ksswwwwwwsasakvk",
+            "kwsswwwwwwsasakvk", "kssswwwwwsskaksvk", "kssssssssssssssvk",
+            ".kskkkkkkkkssssk.", "..wskkkkkkssssk..", "..kwwwssssssskk..",
+            "...kkwssssskkk...", ".....kkaaakk.....",
+        ], 9),
+        ([
+            "......kkkpkkk.....", "....kwwwkpkwwsk...", "...kwwwwkpkwwwsk..",
+            "..wwswwwwwwwwwssk.", ".kwswwwwssswwwwssk", ".kswwwwswwwswwwsak",
+            "kaswwwwswwwswwwsak", "kasswwwwssswwwssak", "kassssssssssssssak",
+            ".ksskkkkkkkkkkssk.", "..wwskkkkkkkksss..", "..kwwwsssssssssk..",
+            "...kkwwssssskkk...", ".....kkaaakk......",
+        ], 9),
     ]
     private static let suit = [
         "...kkkkkkkkk...",
@@ -122,10 +106,14 @@ final class Astronaut: RiggedPet {
         }
         let (x,y) = grid(leg.tip)
         let boot: [String]
-        switch view.aspect {
-        case 1, 2: boot = heel > 0.45 ? ["kssk...", ".ksawk.", "...kkkk"] : ["kssk...", "ksawwwk", "kkkkkkk"]
-        case 3, 4: boot = [".kssk.", "kassak", "kkkkkk"]
-        default: boot = heel > 0.45 ? ["kssk..", ".kawk.", "..kkkk"] : [".kssk.", "ksawwk", "kkkkkk"]
+        if heel < -0.4 {
+            boot = ["...kswk", ".ksawwk", "kkkk..."]
+        } else {
+            switch view.aspect {
+            case 1, 2: boot = heel > 0.45 ? ["kssk...", ".ksawk.", "...kkkk"] : ["kssk...", "ksawwwk", "kkkkkkk"]
+            case 3, 4: boot = [".kssk.", "kassak", "kkkkkk"]
+            default: boot = heel > 0.45 ? ["kssk..", ".kawk.", "..kkkk"] : [".kssk.", "ksawwk", "kkkkkk"]
+            }
         }
         cv.sprite(boot, x: x+(view.mirrored ? 2 : -2), top: y+1, mirror: view.mirrored, palette: Self.colors)
     }
@@ -160,10 +148,12 @@ final class Astronaut: RiggedPet {
         let legs = pose.limbs.filter { $0.limb.role == .foot }
         for leg in legs.sorted(by: { $0.limb.side*hips.nearSide < $1.limb.side*hips.nearSide }) {
             let heel = (leg.limb.side < 0 ? d.motion?.leftHeel : d.motion?.rightHeel) ?? 0
-            drawLeg(leg, heel: heel, view: hips, on: &cv)
+            let shoe = BodyBearing(yaw: hips.yaw + (d.motion?.shoeSwivel ?? 0)*1.36)
+            drawLeg(leg, heel: heel, view: shoe, on: &cv)
         }
-        let arms = pose.limbs.filter { $0.limb.role == .hand }
-        for arm in arms where arm.limb.side != ribs.nearSide {
+        let arms = pose.limbs.filter { $0.limb.role == .hand }.sorted { $0.limb.side*ribs.nearSide < $1.limb.side*ribs.nearSide }
+        let handsInFront = (d.motion?.clapReach ?? 0) > 0.1 || [.sprinkler, .daBlocBoy, .lighterSway].contains(d.move)
+        for arm in arms where arm.limb.side != ribs.nearSide && !handsInFront {
             drawArm(arm, far: true, on: &cv)
         }
         let (bodyX,bodyY) = grid(CGPoint(x: 100, y: 103).applying(pose.chest))
@@ -193,12 +183,18 @@ final class Astronaut: RiggedPet {
             stamp([pixels], at: seatX, top: y, bearing: hips, on: &cv)
         }
 
-        let head = Self.helmets[ribs.aspect]
-        let top = bodyY + 15
-        let headX = bodyX + Int((ribs.lateral*1.2).rounded())
-        stamp(head.rows, at: headX, top: top, bearing: ribs, on: &cv)
+        let prone = d.motion?.floorwork.worm ?? 0
+        if prone > 0 {
+            cv.render(in: g)
+            cv = PixelCanvas()
+        }
+        let gaze = pose.body.head
+        let head = Self.helmets[gaze.aspect]
+        let top = bodyY + head.rows.count - 1
+        let headX = bodyX + Int((gaze.lateral*1.2).rounded())
+        stamp(head.rows, at: headX, top: top, bearing: gaze, on: &cv)
         let half = (head.rows.map(\.count).max() ?? 0)/2
-        let root = headX + (head.seal-half)*(ribs.mirrored ? -1 : 1)
+        let root = headX + (head.seal-half)*(gaze.mirrored ? -1 : 1)
         let sway = sin(d.time*2.4)*0.55 + d.awake*(d.motion?.sweep ?? 0)*1.6
         let tip = root + Int(sway.rounded())
         for height in 0...6 {
@@ -209,7 +205,20 @@ final class Astronaut: RiggedPet {
         }
         cv.sprite(Self.leafLeft, x: tip-7, top: top+9, palette: Self.colors)
         cv.sprite(Self.leafRight, x: tip+1, top: top+10, palette: Self.colors)
-        for arm in arms where arm.limb.side == ribs.nearSide {
+        if prone > 0 {
+            // Extend the neck as the chest touches down. The helmet pivots on
+            // its collar while the shoulders continue to carry the hand contacts.
+            let collar = CGPoint(x: bodyX*5, y: bodyY*5)
+            let pitch = atan2(pose.stage.b,pose.stage.a)
+            g.saveGState()
+            g.translateBy(x: collar.x, y: collar.y)
+            g.rotate(by: -pitch*0.76*prone)
+            g.translateBy(x: -collar.x, y: -collar.y)
+            cv.render(in: g)
+            g.restoreGState()
+            cv = PixelCanvas()
+        }
+        for arm in arms where arm.limb.side == ribs.nearSide || handsInFront {
             drawArm(arm, far: false, on: &cv)
         }
         cv.render(in: g)

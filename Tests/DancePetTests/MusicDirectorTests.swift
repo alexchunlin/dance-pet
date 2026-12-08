@@ -47,6 +47,22 @@ final class MusicDirectorTests: XCTestCase {
         XCTAssertTrue(upper == .houseJack || upper == .stepTouch)
     }
 
+    func testAutomaticGrooveSelectsBothWeightShiftsAndIsolations() {
+        var director = MusicDirector()
+        let audio = DanceAudio(level: 0.55, kick: 0.22, snare: 0.20, bass: 0.46, vocal: 0.24, onset: 0.20)
+        for _ in 0..<420 { director.listen(audio, seconds: 1/60, interval: 0.56) }
+        XCTAssertEqual(director.mood, .groove)
+        var move = DanceMove.stepTouch
+        var moves = [DanceMove]()
+        for _ in 0..<16 {
+            move = director.next(after: move, audio: audio)
+            moves.append(move)
+        }
+        XCTAssertTrue(moves.contains(.fresno))
+        XCTAssertTrue(moves.contains(.boogalooRoll))
+        XCTAssertGreaterThanOrEqual(moves.filter { [.fresno, .ribSlide, .boogalooRoll].contains($0) }.count, 6)
+    }
+
     func testRelaxedHandsStayBelowChestAndSquatKeepsFeetDown() {
         var d = Snapshots.poses[1].dance
         for move in [DanceMove.chillSway, .twerk] {

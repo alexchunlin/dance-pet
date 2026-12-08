@@ -6,8 +6,34 @@ enum DanceMove: String, CaseIterable {
 
     case chillSway, stepTouch, dougie, twerk, grapevine, runningMan, houseJack, cabbagePatch
 
+    case chestHit, ribSlide, fresno, boogalooRoll, downLock
+
+    case daBlocBoy, sprinkler, toprock, kickout, overheadClap, lighterSway, worm, toeHeel
+
+    static let partyTour: [DanceMove] = [.daBlocBoy, .sprinkler, .toprock, .kickout, .overheadClap, .lighterSway, .worm, .toeHeel]
+
+    var holdsStance: Bool {
+        switch self {
+        case .twist, .shimmy, .ribSlide, .chestHit, .downLock, .sprinkler, .overheadClap, .lighterSway, .toeHeel, .worm, .kickout: true
+        default: false
+        }
+    }
+
     var title: String {
         switch self {
+        case .daBlocBoy: "Da Bloc Boy (Shoot)"
+        case .sprinkler: "The Sprinkler"
+        case .toprock: "Toprock Cross Step"
+        case .kickout: "CC Kick-Out"
+        case .overheadClap: "Overhead Clap"
+        case .lighterSway: "Lighter Sway"
+        case .worm: "The Worm"
+        case .toeHeel: "Toe-Heel"
+        case .chestHit: "Chest Hit"
+        case .ribSlide: "Rib Slide"
+        case .fresno: "Fresno"
+        case .boogalooRoll: "Boogaloo Roll Walk"
+        case .downLock: "Down Lock"
         case .chillSway: "Chill Sway"
         case .stepTouch: "Step Touch"
         case .dougie: "Dougie"
@@ -41,6 +67,19 @@ enum DanceMove: String, CaseIterable {
 
     var detail: String {
         switch self {
+        case .daBlocBoy: "Hop on the supporting foot. Cock the near heel and fist back, then shoot both forward on the landing."
+        case .sprinkler: "Keep one hand by the ear while the pointing arm ticks across the room and rewinds."
+        case .toprock: "Step across, open the arms, recover, then cross on the other side."
+        case .kickout: "Drop to one hand, thread a leg across the body, then switch support."
+        case .overheadClap: "Open wide, bring both palms together above the crown, and release on the backbeat."
+        case .lighterSway: "Draw a lighter, flick it alight, and carry the flame through a slow four-count sway."
+        case .worm: "Send a traveling wave from the chest through the hips into a two-foot flick."
+        case .toeHeel: "Rock onto one toe and the opposite heel, swivel the shoes, then reverse."
+        case .chestHit: "Expand the chest on the hit, stop, then release over soft knees."
+        case .ribSlide: "Slide the ribs sideways over a quiet pelvis."
+        case .fresno: "Shift onto one leg, hit on that side, then hold the second count."
+        case .boogalooRoll: "Lead a traveling circle with the knee and hip, then let it pass through the ribs."
+        case .downLock: "Fold into the lock with elbows out, suspend, then rebound through the knees."
         case .chillSway: "Slow weight transfers with loose hands at the hips."
         case .stepTouch: "Step to one side and collect the trailing foot."
         case .dougie: "A bouncing two-step with a shoulder roll and an occasional temple brush."
@@ -56,7 +95,7 @@ enum DanceMove: String, CaseIterable {
         case .vocalSway: "Vocal-range energy leads a gentle two-beat lean."
         case .trebleTwinkle: "Treble sends sparkles around the pet."
         case .onsetPop: "Sudden attacks make the pet stretch and pop."
-        case .brightSpin: "Bright sounds send the pet into a turn."
+        case .brightSpin: "Wind up, gather one knee, spot the turn, and open into the landing."
         case .doubleHop: "Spring off both feet and tuck a knee through the rebound."
         case .moonwalk: "The pet glides backward in a low crouch."
         case .bodyWave: "A bass and vocal groove ripples through the body."
@@ -74,6 +113,19 @@ enum DanceMove: String, CaseIterable {
 
     func affinity(_ audio: DanceAudio) -> Double {
         switch self {
+        case .daBlocBoy: (audio.kick + audio.onset)/2
+        case .sprinkler: (audio.snare + audio.hiHat)/2
+        case .toprock: (audio.kick + audio.snare)/2
+        case .kickout: (audio.bass + audio.onset)/2
+        case .overheadClap: audio.snare
+        case .lighterSway: (audio.vocal + 1-audio.onset)/2
+        case .worm: (audio.kick + audio.level)/2
+        case .toeHeel: (audio.hiHat + audio.treble)/2
+        case .chestHit: (audio.snare + audio.onset)/2
+        case .ribSlide: (audio.vocal + 1-audio.onset)/2
+        case .fresno: (audio.kick + audio.snare)/2
+        case .boogalooRoll: (audio.bass + audio.level)/2
+        case .downLock: (audio.snare + audio.hiHat)/2
         case .chillSway: 1 - audio.onset
         case .stepTouch: 0.5 + audio.level*0.25
         case .dougie: (audio.bass + audio.snare)/2
@@ -175,6 +227,16 @@ extension DanceState {
         let direction = -side
         // Each pose is relative to the ground-level center of the canvas.
         switch move {
+        case .lighterSway, .sprinkler, .overheadClap, .toprock, .daBlocBoy, .toeHeel:
+            let m = motion ?? DanceMotion()
+            return (12*m.weight*amount, 10*max(m.leftFoot.y,m.rightFoot.y)*amount,
+                    -0.15*m.lean*amount, 1, 1-0.055*m.dip*amount)
+        case .kickout, .worm:
+            let wave = sin((motion?.phraseBeat ?? 0) * .pi)
+            return (12*wave*amount, 1, 0.22*wave*amount, 1+0.12*amount, 1-amount*(0.32+0.12*wave))
+        case .chestHit, .ribSlide, .fresno, .boogalooRoll, .downLock:
+            let body = motion?.body ?? BodyMovement()
+            return (24*body.ribSlide, max(0, 22*body.ribLift), body.hipRoll, 1, 1+body.ribLift*0.45)
         case .chillSway: return (6 * side * amount * arc, 0, 0.07 * side * amount * arc, 1, 1)
         case .stepTouch: return (12 * side * amount * arc, 0, 0, 1, 1)
         case .dougie: return (12 * side * amount * arc, 0, 0.17 * side * amount * arc, 1, 1-0.08*amount*impact)
