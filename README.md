@@ -7,12 +7,10 @@ Dance Pet puts a character on your Mac or Linux desktop that dances to the music
 | <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
 | `chomper` | `visor` | `astronaut` |
 
-| Pip | Cosmo | Bolt |
-|:-:|:-:|:-:|
-| <img src="docs/pets/pip.png" width="110" alt="Pip, a pink axolotl"> | <img src="docs/pets/cosmo.png" width="110" alt="Cosmo, a small astronaut with an orange antenna"> | <img src="docs/pets/bolt.png" width="110" alt="Bolt, a yellow robot with a screen for a face"> |
-| `pip` | `cosmo` | `bolt` |
-| <img src="docs/pets/pixel-pip.png" width="110" alt="Pip as pixel art"> | <img src="docs/pets/pixel-cosmo.png" width="110" alt="Cosmo as pixel art"> | <img src="docs/pets/pixel-bolt.png" width="110" alt="Bolt as pixel art"> |
-| `pixel-pip` | `pixel-cosmo` | `pixel-bolt` |
+| Pip | Pixel Pip |
+|:-:|:-:|
+| <img src="docs/pets/pip.png" width="110" alt="Pip, a yellow axolotl"> | <img src="docs/pets/pixel-pip.png" width="110" alt="Pip as pixel art"> |
+| `pip` | `pixel-pip` |
 
 ## Try it
 

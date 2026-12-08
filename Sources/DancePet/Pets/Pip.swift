@@ -4,12 +4,12 @@ import Cocoa
 import Foundation
 #endif
 
-/// A pink axolotl. Gills flare with the hi-hats, cheeks glow with the bass and the mouth sings along.
+/// A golden axolotl. Gills flare with the hi-hats, cheeks glow with the bass and the mouth sings along.
 class Pip: ToonPet {
     override class var id: String { "pip" }
     override class var displayName: String { "Pip" }
-    override class var ink: UInt32 { 0x7a2848 }
-    override class var heart: UInt32 { 0xff5d8f }
+    override class var ink: UInt32 { 0x7a4a12 }
+    override class var heart: UInt32 { 0xff8a3d }
     override class var rig: CharacterRig {
         CharacterRig(limbs: [
             RigLimb(.foot, 87, 52, 83, 13, 22, 22, bend: -1, side: -1),
@@ -19,10 +19,10 @@ class Pip: ToonPet {
         ])
     }
 
-    let skin = NSColor(hex: 0xff9ec4), belly = NSColor(hex: 0xffd9e8)
-    let gill = NSColor(hex: 0xff5d8f), gillTip = NSColor(hex: 0xff86ac)
-    let outline = NSColor(hex: 0x7a2848), eye = NSColor(hex: 0x2b1a2e)
-    let blush: UInt32 = 0xff6fa0
+    let skin = NSColor(hex: 0xffd84d), belly = NSColor(hex: 0xfff3b8)
+    let gill = NSColor(hex: 0xff9f1c), gillTip = NSColor(hex: 0xffbe55)
+    let outline = NSColor(hex: 0x7a4a12), eye = NSColor(hex: 0x2e1f0e)
+    let blush: UInt32 = 0xff8a5c
 
     /// (attachment point on the head, resting angle, length). Positive angles droop. Mirrored on the left.
     private let gills: [(CGPoint, Double, Double)] = [
