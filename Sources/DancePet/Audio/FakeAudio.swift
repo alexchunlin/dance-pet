@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// A metronome that pretends to be music, for working on pets without permissions or a song playing.
 /// Plays 12 beats, then 4 beats of silence. Silence long enough to fall asleep needs real audio.

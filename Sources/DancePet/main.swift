@@ -1,9 +1,12 @@
-// Dance Pet: a little creature that sits on your desktop and dances to whatever your Mac is playing.
+// Dance Pet: a little creature that sits on your desktop and dances to whatever your computer is playing.
 
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 let options = Options.parse(CommandLine.arguments)
-let app = NSApplication.shared
 
 if options.list {
     for p in PetRegistry.all { print("\(p.id)\t\(p.displayName) by \(p.author)") }
@@ -14,7 +17,12 @@ if let dir = options.snapshotDir {
     exit(0)
 }
 
+#if os(macOS)
+let app = NSApplication.shared
 let delegate = AppDelegate(options: options)
 app.delegate = delegate
 app.setActivationPolicy(.accessory)   // no Dock icon; right-click the pet to quit
 app.run()
+#else
+LinuxApp(options: options).run()
+#endif

@@ -1,4 +1,8 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 /// All durations count time spent running with Chomper selected.
 struct GardenProgress: Codable {

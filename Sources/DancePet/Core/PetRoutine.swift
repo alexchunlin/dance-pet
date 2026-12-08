@@ -1,4 +1,8 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 /// Long-running behavior ticks independently of drawing, beats, and the selected move.
 protocol PetRoutine: AnyObject {

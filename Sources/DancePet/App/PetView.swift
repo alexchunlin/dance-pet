@@ -1,3 +1,4 @@
+#if os(macOS)
 import Cocoa
 
 /// Hosts the current pet: runs the 60 fps loop, draws the pet and handles drag, boop and the right-click menu.
@@ -187,3 +188,4 @@ final class PetView: NSView {
 
     @objc private func restartAudio() { audio.restart() }
 }
+#endif
