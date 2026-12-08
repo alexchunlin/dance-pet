@@ -95,6 +95,36 @@ final class PartyChoreographyTests: XCTestCase {
         }
     }
 
+    func testAstronautClapKeepsShouldersOnSuitWhileHandsClearHelmet() {
+        var score = DanceScore()
+        var d = Snapshots.poses[1].dance
+        d.move = .overheadClap
+        var contacts = 0
+        for _ in 0..<180 {
+            let motion = score.advance(seconds: 1/60, beat: false, interval: 0.5, state: d)
+            d.motion = motion
+            let pose = Astronaut.rig.pose(for: d)
+            var resting = motion
+            resting.clapReach = 0
+            resting.clapContact = 0
+            var reference = d
+            reference.motion = resting
+            let arms = pose.limbs.filter { $0.limb.role == .hand }
+            let restingArms = Astronaut.rig.pose(for: reference).limbs.filter { $0.limb.role == .hand }
+            for (arm, rest) in zip(arms, restingArms) {
+                XCTAssertEqual(arm.start, rest.start)
+            }
+            if motion.clapContact > 0.999 && motion.clapReach > 0.999 {
+                let collar = CGPoint(x: 100, y: 103).applying(pose.chest)
+                let helmetTop = (collar.y/5).rounded()*5 + 70
+                XCTAssertGreaterThan(arms[0].tip.y, helmetTop)
+                XCTAssertLessThan(hypot(arms[0].tip.x-arms[1].tip.x, arms[0].tip.y-arms[1].tip.y), 0.1)
+                contacts += 1
+            }
+        }
+        XCTAssertGreaterThan(contacts, 0)
+    }
+
     func testAlternatingHandSupportAndWormWaveSurviveRetargeting() {
         for rig in [CharacterRig.biped, Astronaut.rig] {
             for move in [DanceMove.kickout,.worm] {

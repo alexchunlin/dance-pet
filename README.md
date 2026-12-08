@@ -17,9 +17,9 @@ cd dance-pet
 swift run DancePet --demo --pet visor
 ```
 
-Dance Studio opens alongside the pet. Pick a move to hold it, try a themed tour, or select **Automatic choreography** to let the simulated track drive the move selection. The demo uses a simulated beat and requires no audio-capture permission. To jump straight to the Shoot, run `swift run DancePet --demo --pet astronaut --move daBlocBoy`.
+Dance Studio opens alongside the pet and starts the tour. To let the pet pick its own moves, choose **Automatic choreography** at the top of the move picker. This stops the tour and lets the music director choose on phrase boundaries. The demo uses a simulated beat and requires no audio-capture permission. To jump straight to the Shoot, run `swift run DancePet --demo --pet astronaut --move daBlocBoy`.
 
-**To dance to your music**, run `swift run DancePet` and play a song. When macOS prompts you, grant Screen & System Audio Recording access to the terminal app you used, then quit and reopen that terminal. Dance Pet uses ScreenCaptureKit’s audio output. Right-click the pet to switch character, resize it, open Dance Studio, or quit. Drag it to place it on your desktop, and click to boop it.
+**To dance to your music**, run `swift run DancePet` and play a song. This starts in automatic mode. When macOS prompts you, grant Screen & System Audio Recording access to the terminal app you used, then quit and reopen that terminal. Dance Pet uses ScreenCaptureKit’s audio output. Right-click the pet to switch character, resize it, open Dance Studio, or quit. Drag it to place it on your desktop, and click to boop it.
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
 

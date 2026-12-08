@@ -147,7 +147,7 @@ struct Floorwork {
             ?? CGPoint(x: waist.x, y: waist.y+36)
         let trunk: Double = max(16, hypot(shoulder.x-waist.x, shoulder.y-waist.y))
         let uprightAngle = atan2(waist.x-shoulder.x, shoulder.y-waist.y)
-        let armLength = arm.map { $0.limb.upper+$0.limb.lower } ?? 50
+        let armLength = arm?.limb.restReach ?? 50
         let kick = sin(kickBeat * .pi)
         let kickHit = kick*smoothstep(abs(kick)/0.72)
         let scale = 1-0.24*worm-0.10*kickout
@@ -183,10 +183,7 @@ struct Floorwork {
             let current = old.tip.applying(stage)
             let target = CGPoint(x: current.x*(1-weight)+wormTarget.x*worm+kickTarget.x*kickout,
                                  y: current.y*(1-weight)+wormTarget.y*worm+kickTarget.y*kickout)
-            let dx = old.tip.x-old.start.x, dy = old.tip.y-old.start.y
-            let projected = (dx*(old.joint.y-old.start.y)-dy*(old.joint.x-old.start.x))/max(0.001,hypot(dx,dy))
-            let oldPole = projected/max(0.001,hypot(projected,old.depth))
-            let pole = oldPole*(1-weight) + worm*(isLeg ? 0.90 : -0.77) + kickout*limb.side*(isLeg ? 0.84 : -0.72)
+            let pole = old.poleProjection*(1-weight) + worm*(isLeg ? 0.90 : -0.77) + kickout*limb.side*(isLeg ? 0.84 : -0.72)
             return limb.solve(socket: old.start, target: target.applying(inverse), poleProjection: pole)
         }
         let limbs = pose.limbs.map(solve)
