@@ -1,15 +1,31 @@
 # Dance Pet
 
-A little creature that sits on your Mac desktop and dances to whatever your computer is playing: Spotify, YouTube Music, a game, anything. It hears the audio before it goes to your speakers or Bluetooth headphones, so there's nothing to set up.
+A pixel-art Thor sits on your Mac or Linux desktop. He dances with Mjolnir while any local Claude Code session is working, then settles into his idle pose when the last one finishes or waits for input. This fork of Alex Chunlin’s Dance Pet also includes the original music-driven dances.
+
+```bash
+swift run DancePet
+```
+
+Thor checks Claude Code’s per-process status files in `~/.claude/sessions` twice a second (or under `CLAUDE_CONFIG_DIR` when set). Live sessions reporting `busy` drive the dance. Sessions in shell mode leave Thor idle. This requires a Claude Code version that publishes session status. For lightning and a short thunderclap when you submit a Claude Code prompt, run `./scripts/install-thunder-hook` once. It adds a user-level `UserPromptSubmit` hook that touches a local timestamp file. If an already-open Claude session doesn’t pick up the hook, restart that session. Linux sound uses `paplay` or `aplay`.
+
+Thor’s 16-beat routine opens with a spinning hammer throw and recall, switches to running-man footwork and heel kicks, then finishes with an overhead hammer drop and a low freeze. Two-link inverse kinematics sets the elbows and knees from wrist and ankle targets. Thunder sounds and lightning flashes when Mjolnir leaves his hand and again when he catches it. Both desktop apps use the same frames and a matching lightning overlay that follows Mjolnir. To rebuild the frames after editing the choreography, run `python3 scripts/motion/thor.py` with Pillow installed.
+
+## Run Thor on Linux
+
+From the repo, run `./linux/dance-pet`. For an immediate ten-second dance, launch with `./linux/dance-pet --preview`. Thor then follows Claude activity automatically. On Linux he opens on the first secondary monitor when one is connected. Drag him to move him, or right-click to preview the dance again or quit.
+
+The Linux pet uses Python 3, GTK 3, PyGObject, and Cairo. On Ubuntu or Debian, install missing dependencies with `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0`. On Wayland, window placement and always-on-top behavior depend on the compositor.
+
+## macOS pets and music mode
 
 Everyone can add their own pet. Pick one from the right-click menu.
 
-| Chomper | Visor | Copper Hound | Ribbon Finch | Boxy | Orbit Sprout |
-|:-:|:-:|:-:|:-:|:-:|:-:|
-| <img src="docs/pets/chomper.png" width="95"> | <img src="docs/pets/visor.gif" width="95"> | <img src="docs/pets/hound.png" width="95"> | <img src="docs/pets/finch.png" width="95"> | <img src="docs/pets/boxy.png" width="95"> | <img src="docs/pets/astronaut.png" width="95"> |
-| `chomper` | `visor` | `hound` | `finch` | `boxy` | `astronaut` |
+| Thor | Chomper | Visor | Copper Hound | Ribbon Finch | Boxy | Orbit Sprout |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/pets/thor-dance.gif" width="75"> | <img src="docs/pets/chomper.png" width="95"> | <img src="docs/pets/visor.gif" width="95"> | <img src="docs/pets/hound.png" width="95"> | <img src="docs/pets/finch.png" width="95"> | <img src="docs/pets/boxy.png" width="95"> | <img src="docs/pets/astronaut.png" width="95"> |
+| `thor` | `chomper` | `visor` | `hound` | `finch` | `boxy` | `astronaut` |
 
-## What you need
+## What you need on macOS
 
 - A Mac on macOS 14 or newer
 - Swift 5.9 or newer: install Xcode, or just the command line tools with `xcode-select --install`
@@ -33,24 +49,24 @@ Chomper appears with the Dance Studio panel. The silent tour spends five seconds
 
 **Automatic choreography** listens over several seconds and shows its current mood in Dance Studio. Sparse attacks favor a chill sway, even on a loud sustained passage. Strong bass with busy hats and a spaced snare favors Dougie and Squat Twerk. Driving percussion favors House Jack and Running Man. Each mood has a short repertoire, a repeat penalty and a phrase length. A two-beat Step Touch connects a traveling move to or from a low twerk stance. These are musical heuristics, so different genres with similar drum patterns can share moves. The [100-move research catalog](docs/dance-references.md) links the teachers, demonstrations, and syllabi used for the designs.
 
-For your own music, run `swift run DancePet`, play a track, then right-click the pet and choose **Open Dance Studio…**. The meters show kick, snare, hi-hat, bass, vocal estimate, treble, onset (a new sound starting), and brightness. These are estimates from the mixed audio. A guitar or keyboard in the vocal range can move the vocal meter too.
+For your own music, run `swift run DancePet --music`, play a track, then right-click the pet and choose **Open Dance Studio…**. The meters show kick, snare, hi-hat, bass, vocal estimate, treble, onset (a new sound starting), and brightness. These are estimates from the mixed audio. A guitar or keyboard in the vocal range can move the vocal meter too.
 
 Preview a specific move with `swift run DancePet --demo --pet astronaut --move runningMan`. [Running Man on Visor and Orbit Sprout](docs/pets/running-man.gif)
 
 ## Run it
 
 ```bash
-git clone git@github.com:alexchunlin/dance-pet.git
+git clone git@github.com:prajapatisarvesh/dance-pet.git
 cd dance-pet
 swift run DancePet --fake-bpm 120
 ```
 
 The first build takes about a minute; after that, rebuilds take a few seconds. `--fake-bpm` makes the pet dance to a fake metronome, so it needs no permissions and no music playing. It's the mode you'll use most while making a pet.
 
-To dance to real music, drop the flag:
+To dance to real music, use audio mode:
 
 ```bash
-swift run DancePet
+swift run DancePet --music
 ```
 
 macOS will ask to let **your terminal app** (Terminal, iTerm, VS Code…) record the screen and system audio. That's how the pet hears your music; it never records the screen. Allow it, then quit and reopen the terminal, because macOS only applies the permission after a restart.
@@ -77,7 +93,7 @@ The score gives the hips and ribs separate headings, plus hip lift, roll, backwa
 
 ## Skeletons and IK
 
-Run `swift run DancePet --pet visor` and play music to see the white-suited procedural dancer. Use `--fake-bpm 120` for a silent practice beat. The preview GIF above is rendered from the same solver as the desktop pet.
+Run `swift run DancePet --music --pet visor` and play music to see the white-suited procedural dancer. Use `--fake-bpm 120` for a silent practice beat. The preview GIF above is rendered from the same solver as the desktop pet.
 
 [DanceScore.swift](Sources/DancePet/Core/DanceScore.swift) plans a landing for each step and retains the other foot’s stage position. Its beat clock adjusts toward incoming beats while the current step finishes. The selected move, energy and audio envelopes shape crossing steps, traveling steps, knee lifts, shuffles, pivots, glides and arm accents. Bass deepens the dip, kicks raise the stepping foot, and snares sharpen the hand accents.
 
@@ -199,7 +215,7 @@ Move things in whole pixels so the art stays crisp. See [`Chomper.swift`](Source
 - Give the pet three looks: **asleep**, **grooving** and **booped**. Blend with `awake` so it wakes up and dozes off smoothly instead of snapping.
 - Small amounts of motion read best. A 5–10° lean and a 30–50 point hop already look like dancing.
 - Colors: `NSColor(hex: 0xe2683c)`.
-- Real songs are messier than the fake metronome. Check your pet with `swift run DancePet` and some actual music before opening a PR.
+- Real songs are messier than the fake metronome. Check your pet with `swift run DancePet --music` and some actual music before opening a PR.
 
 ## Opening a pull request
 
@@ -221,7 +237,7 @@ When you want the pet running all the time instead of from a terminal:
 scripts/build-app.sh --install
 ```
 
-That builds `build/Dance Pet.app` and copies it to `/Applications`, where Spotlight finds it. The app asks for Screen & System Audio Recording permission for itself the first time it runs, then restarts on its own once you allow it.
+That builds `build/Dance Pet.app` and copies it to `/Applications`, where Spotlight finds it. The app opens in Claude activity mode. To launch the bundle in music mode, quit it and run `open -a "Dance Pet" --args --music`. Music mode requests Screen & System Audio Recording permission.
 
 ### If the permission prompt keeps coming back
 

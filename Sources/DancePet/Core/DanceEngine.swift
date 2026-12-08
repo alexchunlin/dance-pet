@@ -27,11 +27,11 @@ final class DanceEngine {
                                           beatInterval: 0.5, beatStrength: 0, side: 1, sinceBoop: 10)
 
     /// Advances one frame. Returns true if a beat landed on this frame.
-    func update(_ s: AudioState.Snapshot) -> Bool {
+    func update(_ s: AudioState.Snapshot, allowDance: Bool = true) -> Bool {
         let clock = CACurrentMediaTime()
         let now = clock - t0
-        let hearing = clock - s.lastAudio < 1.5
-        let previewing = !hearing && manualMove != nil
+        let hearing = allowDance && clock - s.lastAudio < 1.5
+        let previewing = allowDance && !hearing && manualMove != nil
         let incoming = hearing ? DanceAudio(level: Double(s.level), kick: Double(s.kick),
                                             snare: Double(s.snare), hiHat: Double(s.hiHat),
                                             bass: Double(s.bass), vocal: Double(s.vocal),
@@ -63,6 +63,8 @@ final class DanceEngine {
                               onset: 0.55 + 0.45 * pulse, brightness: 0.89)
         audio.approach(previewing ? demo : incoming)
         awake += ((active ? 1 : 0) - awake) * (active ? 0.08 : 0.01)
+
+        if !allowDance { awake = 0 }
 
         director.listen(incoming, seconds: now - current.time, interval: interval)
         if let manualMove {

@@ -1,6 +1,7 @@
 /// Every pet the app knows about, in menu order. Add yours at the end of the list.
 enum PetRegistry {
     static let all: [Pet.Type] = [
+        Thor.self,
         Chomper.self,
         Boxy.self,
         Visor.self,
