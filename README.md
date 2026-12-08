@@ -1,15 +1,22 @@
 # Dance Pet
 
-Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
+Dance Pet puts a character on your Mac or Linux desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
 
 | Chomper | Visor | Orbit Sprout |
 |:-:|:-:|:-:|
 | <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
 | `chomper` | `visor` | `astronaut` |
 
+| Pip | Cosmo | Bolt |
+|:-:|:-:|:-:|
+| <img src="docs/pets/pip.png" width="110" alt="Pip, a pink axolotl"> | <img src="docs/pets/cosmo.png" width="110" alt="Cosmo, a small astronaut with an orange antenna"> | <img src="docs/pets/bolt.png" width="110" alt="Bolt, a yellow robot with a screen for a face"> |
+| `pip` | `cosmo` | `bolt` |
+| <img src="docs/pets/pixel-pip.png" width="110" alt="Pip as pixel art"> | <img src="docs/pets/pixel-cosmo.png" width="110" alt="Cosmo as pixel art"> | <img src="docs/pets/pixel-bolt.png" width="110" alt="Bolt as pixel art"> |
+| `pixel-pip` | `pixel-cosmo` | `pixel-bolt` |
+
 ## Try it
 
-You need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`), then run the silent demo.
+On a Mac, you need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`). On Linux, see [Run it on Linux](#run-it-on-linux) for the packages to install first. Then run the silent demo.
 
 ```bash
 git clone https://github.com/alexchunlin/dance-pet.git
@@ -22,6 +29,24 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 **To dance to your music**, run `swift run DancePet` and play a song. This starts in automatic mode. When macOS prompts you, grant Screen & System Audio Recording access to the terminal app you used, then quit and reopen that terminal. Dance Pet uses ScreenCaptureKit’s audio output. Right-click the pet to switch character, resize it, open Dance Studio, or quit. Drag it to place it on your desktop, and click to boop it.
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
+
+### Run it on Linux
+
+The same code runs on Linux. The pet's window, menu and Dance Studio use GTK 3, drawing goes through cairo, and the audio comes from PulseAudio, which PipeWire also provides. You need:
+
+- Swift 6 or newer from [swift.org/install](https://www.swift.org/install/linux/). Tested with Swift 6.4 on Ubuntu 22.04.
+- The GTK 3 and PulseAudio development packages:
+
+  ```bash
+  sudo apt install libgtk-3-dev libpulse-dev          # Debian, Ubuntu
+  sudo dnf install gtk3-devel pulseaudio-libs-devel   # Fedora
+  ```
+
+- A desktop with a compositor, so the window can be transparent. GNOME, KDE Plasma and most others have one built in.
+
+Then use the same commands as on the Mac. Linux needs no permission prompt: Dance Pet records the monitor of your default output device, which is what you hear, never the microphone. To listen to a different output, set `DANCE_PET_SOURCE` to a source name from `pactl list short sources`. Settings live in `~/.config/DancePet.plist`.
+
+The Linux window has been tested on X11. On a Wayland session it runs through XWayland, and whether it stays on top or remembers its position depends on your compositor.
 
 ## What the engine can do
 
@@ -63,7 +88,11 @@ A custom pet compiles into the Swift app. It needs a character file and one regi
 Create `Sources/DancePet/Pets/Beacon.swift` and paste the following code. Give your character a unique lowercase `id`, a menu name and your author handle.
 
 ```swift
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 final class Beacon: RiggedPet {
     static let id = "beacon"
@@ -145,12 +174,13 @@ The snapshot command writes asleep, groove, beat, loud and booped poses. For a s
 - **Different proportions or anatomy.** The engine includes `.biped`, `.compact`, `.quadruped` and `.winged` skeletons. Pick the roles your skin draws, or define a `CharacterRig` with custom shoulder and hip sockets, rest tips, segment lengths, bend directions and sides. Limbs with the same gait side step together. Orbit Sprout defines its own proportions and draws pixel sleeves and boots around the solved joints. [Astronaut.swift](Sources/DancePet/Pets/Astronaut.swift)
 - **Directional art.** Use `pose.body.hips` for the lower body, `pose.body.ribs` for the chest and `pose.body.head` for the face. Each provides an `octant` for eight-direction art and `nearSide` for drawing order. [BodyMovement.swift](Sources/DancePet/Core/BodyMovement.swift)
 - **Music reactions.** Use `dance.audio.bass` for a pulse, `dance.audio.vocal` for mouth movement, and `dance.awake` to fade into an idle pose. `dance.time` is the animation clock. Implement `beat(_:)` or `booped(_:)` to spawn a particle once per event. [Pet.swift](Sources/DancePet/Core/Pet.swift)
+- **Round cartoon skins with a pixel twin.** Subclass `ToonPet`, give it a rig and draw in `paint`. Its helpers draw outlined ovals, rounded boxes and soft limbs, and spawn notes, hearts and sleepy z's. A subclass that sets `pixelSize` draws the same art as chunky pixel art. [ToonPet.swift](Sources/DancePet/Pets/ToonPet.swift) · [Pip.swift](Sources/DancePet/Pets/Pip.swift)
 - **Pixel or non-humanoid characters.** Draw using Core Graphics or build a 40 × 50 `PixelCanvas` and call `render(in:)`. A skin can also conform directly to `Pet` and implement `draw(in:dance:)`. Chomper uses that path for its potted body, solved stalk and leaf gestures. [Drawing helpers](Sources/DancePet/Core/Drawing.swift) · [Chomper.swift](Sources/DancePet/Pets/Chomper.swift)
 - **Persistent behavior.** Implement `makeRoutine()` to return a `PetRoutine`. The view advances its clock independently of the music, calls `relocated()` when the pet moves and draws the routine after the dance. Store any progress your character should remember. [Routine interface](Sources/DancePet/Core/PetRoutine.swift) · [Chomper’s garden](Sources/DancePet/Pets/PlantGarden.swift)
 
 ### Contribute your pet
 
-Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
+Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. Skins draw through the Core Graphics calls on `CGContext`. On Linux these come from a cairo-backed stand-in that covers only the calls the current pets use, so if your skin needs another call, add it to [Graphics.swift](Sources/DancePet/Linux/Graphics.swift) or say in your PR that you could not test on Linux. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
 
 ## Inside the engine
 
@@ -160,4 +190,6 @@ Start a branch with `git switch -c pet/beacon`. Include one original character p
 | [MusicDirector](Sources/DancePet/Core/MusicDirector.swift) | Classifies the section and chooses the next phrase. |
 | [DanceScore](Sources/DancePet/Core/DanceScore.swift) | Samples dancer measurements, schedules foot contacts and adds musical accents. |
 | [CharacterRig](Sources/DancePet/Core/CharacterRig.swift) | Fits the pelvis to the contacts, solves limb targets and applies floorwork. |
-| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines. |
+| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines on macOS. |
+| [LinuxApp](Sources/DancePet/Linux/LinuxApp.swift) | Does the same on Linux with GTK, and [LinuxSystemAudio](Sources/DancePet/Linux/LinuxSystemAudio.swift) captures audio through PulseAudio. |
+| [Graphics](Sources/DancePet/Linux/Graphics.swift) | Provides the Core Graphics calls the skins use on Linux, drawn with cairo. |
