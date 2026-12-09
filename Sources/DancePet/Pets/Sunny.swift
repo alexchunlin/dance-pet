@@ -259,7 +259,8 @@ final class Sunny: ToonPet {
         let cx = center.x + view.lateral * 0.6, rx = headWidth(view) - 0.8, ry = 5.6
         let base = low + 1
         cv.ellipse(cx: cx, cy: Double(base), rx: rx + 1, ry: ry + 1, rows: low...(base + 7), k)
-        // Panels: alternate red and blue, sliding round as Sunny turns.
+        // Panels: alternate red and blue, turning with the head. A point on the cap at angle φ from the
+        // front shows at sin(φ + yaw) across it, so each pixel looks up the panel at asin(dx) - yaw.
         for row in (base + 1)...(base + 6) {
             let dy = (Double(row) + 0.5 - Double(base)) / ry
             guard abs(dy) < 1 else { continue }
@@ -267,7 +268,7 @@ final class Sunny: ToonPet {
             for x in Int((cx - half).rounded(.down))...Int((cx + half).rounded(.up)) {
                 let dx = (Double(x) + 0.5 - cx) / rx
                 guard dx * dx + dy * dy <= 1 else { continue }
-                let around = asin(max(-1, min(1, dx))) + view.yaw
+                let around = asin(max(-1, min(1, dx))) - view.yaw
                 let panel = Int(((around / 0.8) + 0.5).rounded(.down))
                 cv.set(x, row, panel % 2 == 0 ? red : blue)
             }
