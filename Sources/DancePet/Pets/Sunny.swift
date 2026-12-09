@@ -123,6 +123,10 @@ final class Sunny: ToonPet {
         let impact = exp(-d.sinceBeat * 7) * d.awake * min(1, d.beatStrength)
         var headCenter = place(CGPoint(x: 100, y: 140).applying(pose.chest))
         headCenter.y -= 0.8 * impact
+        // Sunny's body is short, so when the hips push out ahead of the chest, as in Body Wave, a head
+        // that only followed the chest would sit far back with the belly sticking out past the bill.
+        // It follows the hips partway instead. Lying down for the Worm, the body is meant to stretch out.
+        headCenter.x += 0.65 * (1 - prone) * (hipCenter.x - chestCenter.x)
         // Penguins are nearly as deep as they are wide, so the body barely narrows when it turns.
         func width(_ bearing: BodyBearing) -> Double { max(0.8, abs(bearing.frontal) + 0.35 * abs(bearing.lateral)) }
         // A middle section between chest and hips keeps the body one smooth shape however it bends.
@@ -136,7 +140,7 @@ final class Sunny: ToonPet {
         var headShapes = [(headCenter, hrx, head.ry)]
         let profile = max(0, abs(view.lateral) - 0.3) / 0.7
         if profile > 0, view.frontal > -0.2 {
-            headShapes.append(((headCenter.x + view.lateral * hrx * muzzle.reach, headCenter.y - 1.8),
+            headShapes.append(((headCenter.x + view.lateral * hrx * muzzle.reach, headCenter.y - 2.8),
                                muzzle.radius * profile, muzzle.radius * profile))
         }
 
@@ -237,7 +241,8 @@ final class Sunny: ToonPet {
         for (c, rx, ry) in headShapes { ellipse(&cv, c, rx, ry, shade) }
         for (c, rx, ry) in headShapes { ellipse(&cv, (c.x - 0.8, c.y + 0.6), rx - 0.8, ry - 0.6, y) }
         propellerCap(&cv, headCenter, view: view, dance: d)
-        face(&cv, headCenter, view: view, profile: profile, dance: d)
+        // The face sits a pixel below the head's centre.
+        face(&cv, (headCenter.x, headCenter.y - 1), view: view, profile: profile, dance: d)
 
         for leg in legs where !footBehind(leg) { foot(leg) }
         cv.render(in: g)
@@ -300,22 +305,25 @@ final class Sunny: ToonPet {
             let angle = view.yaw + side * 0.6
             return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)), cos(angle))
         }
-        // Turned to the side, the near eye moves forward toward the bill, and the far eye slides toward
-        // the front of the face, staying while there is room for it between the near eye and the front.
-        // It hides only once there is no longer room for an eye there, so the face never looks as if
-        // one is missing.
+        // Two eyes always go with the front view of the bill, and one eye with its side view, so the face
+        // never shows one eye above a bill seen from the front. Past that switch the near eye moves
+        // forward toward the bill, so in profile no eye-sized space is left in front of it.
         let ahead: Double = view.lateral >= 0 ? 1 : -1
+        let sideView = abs(view.lateral) >= 0.55
         let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + ahead * muzzle.radius * profile
         // How far the front of the face reaches from the head's centre: the head's side or the muzzle.
         let faceFront = max(hrx, abs(muzzleFront - center.x))
         var near = placed.max { $0.facing < $1.facing }!
         let forward = center.x + ahead * (faceFront - 3.5)
-        near.x += ahead * profile * max(0, ahead * (forward - near.x))
+        let shift = min(1, max(0, (abs(view.lateral) - 0.55) / 0.3))
+        near.x += ahead * shift * max(0, ahead * (forward - near.x))
         let eyes = placed.compactMap { eye -> (side: Double, x: Double, facing: Double)? in
             guard eye.side != near.side else { return near }
-            let limit = center.x + ahead * (faceFront - 2.5)
+            guard !sideView else { return nil }
+            // The far eye keeps a gap from the near one but stays inside the head.
+            let limit = center.x + ahead * (hrx - 2)
             let x = ahead > 0 ? min(limit, max(eye.x, near.x + 4.5)) : max(limit, min(eye.x, near.x - 4.5))
-            return ahead * (limit - near.x) >= 4 ? (eye.side, x, eye.facing) : nil
+            return (eye.side, x, eye.facing)
         }
         guard view.frontal > -0.25, let first = eyes.min(by: { $0.x < $1.x }), let last = eyes.max(by: { $0.x < $1.x }) else { return }
         // The cream mask wraps around the eyes. Turned away from the front it reaches on to the front
@@ -361,12 +369,14 @@ final class Sunny: ToonPet {
         // From the front the bill sits high, just under the eyes. With one eye showing, that eye can be
         // right above or behind the bill, so the bill sits a pixel lower to keep clear of it.
         let top = eyes.count == 2 ? center.y - 0.5 : center.y - 1.5
-        if abs(view.lateral) < 0.55 {
+        if !sideView {
             let beakX = center.x + view.lateral * hrx * 0.6
             sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
         } else {
-            // The bill's base sits on the muzzle and its tip sticks out past it.
-            let beakX = muzzleFront + (view.lateral > 0 ? 1 : -1) * 1.2
+            // The bill's base sits on the front of the face and its tip sticks out past it. Placing it
+            // from the front of the face keeps it from sitting back inside the head when Sunny is only
+            // partly turned.
+            let beakX = center.x + ahead * (faceFront + 1.2)
             sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX, top: top, mirror: view.lateral < 0)
         }
     }
