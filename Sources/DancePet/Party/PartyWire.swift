@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import Cocoa
 import Compression
 import QuartzCore
@@ -113,3 +115,4 @@ struct PartyDecoder {
         return result
     }
 }
+#endif

@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import Foundation
 
 /// Runs the same framed protocol over ordered GATT writes and notifications.
@@ -47,3 +49,4 @@ final class PartyGATTLink: PartyConnection {
         ended?()
     }
 }
+#endif

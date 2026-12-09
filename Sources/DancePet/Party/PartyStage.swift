@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import Cocoa
 
 /// Each transfer has two halves. The source dissolves before the destination materializes.
@@ -107,3 +109,4 @@ final class PartyVisitor: NSView {
         panel.contentView = nil
     }
 }
+#endif

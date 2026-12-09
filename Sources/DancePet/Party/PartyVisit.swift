@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import Cocoa
 
 /// Both ends use their own monotonic clock. A round trip estimates guest time minus host time.
@@ -131,3 +133,4 @@ final class PartyVisit {
         if !visiting { finishAt = start + BeamPresence.duration * 2 }
     }
 }
+#endif

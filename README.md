@@ -1,6 +1,6 @@
 # Dance Pet
 
-Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
+Dance Pet puts a character on your Mac or Linux desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
 
 | Chomper | Visor | Orbit Sprout |
 |:-:|:-:|:-:|
@@ -9,7 +9,7 @@ Dance Pet puts a character on your Mac desktop that dances to the music already 
 
 ## Try it
 
-You need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`), then run the silent demo.
+On a Mac, you need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`). On Linux, see [Run it on Linux](#run-it-on-linux) for the packages to install first. Then run the silent demo.
 
 ```bash
 git clone https://github.com/alexchunlin/dance-pet.git
@@ -23,11 +23,29 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
 
+### Run it on Linux
+
+The same code runs on Linux. The pet's window, menu and Dance Studio use GTK 3, drawing goes through cairo, and the audio comes from PulseAudio, which PipeWire also provides. You need:
+
+- Swift 6 or newer from [swift.org/install](https://www.swift.org/install/linux/). Tested with Swift 6.4 on Ubuntu 22.04.
+- The GTK 3 and PulseAudio development packages:
+
+  ```bash
+  sudo apt install libgtk-3-dev libpulse-dev          # Debian, Ubuntu
+  sudo dnf install gtk3-devel pulseaudio-libs-devel   # Fedora
+  ```
+
+- A desktop with a compositor, so the window can be transparent. GNOME, KDE Plasma and most others have one built in.
+
+Then use the same commands as on the Mac. Linux needs no permission prompt: Dance Pet records the monitor of your default output device, which is what you hear, never the microphone. To listen to a different output, set `DANCE_PET_SOURCE` to a source name from `pactl list short sources`. Settings live in `~/.config/DancePet.plist`.
+
+The Linux window has been tested on X11. On a Wayland session it runs through XWayland, and whether it stays on top or remembers its position depends on your compositor.
+
 ## Bring a friend’s pet to your desktop
 
 [Watch the two-screen teleport preview](docs/pets/nearby-party.gif)
 
-Build and open `build/Dance Pet.app` on each Mac using `scripts/build-app.sh`. Your friend can build their own version with their custom pet registered. Both copies need the nearby-party feature. Turn on Bluetooth and allow Dance Pet to use it when macOS asks.
+Nearby parties use the Mac's Bluetooth framework, so for now they work only between Macs. Build and open `build/Dance Pet.app` on each Mac using `scripts/build-app.sh`. Your friend can build their own version with their custom pet registered. Both copies need the nearby-party feature. Turn on Bluetooth and allow Dance Pet to use it when macOS asks.
 
 1. **On the Mac playing music**, right-click the pet, open **Nearby Dance Party…** and choose **Host a Party**. Up to four friends can visit at once.
 2. **On each friend’s Mac**, select their pet first. Right-click it, open **Nearby Dance Party…**, choose **Find Nearby Parties**, select the host and click **Send My Pet**. Accept the macOS Bluetooth pairing prompt on both Macs if it appears. If the host is found but the data channel fails to open, update both copies and start the party again. They can also transfer over encrypted Bluetooth characteristics when the primary channel is unavailable.
@@ -76,7 +94,11 @@ A custom pet compiles into the Swift app. It needs a character file and one regi
 Create `Sources/DancePet/Pets/Beacon.swift` and paste the following code. Give your character a unique lowercase `id`, a menu name and your author handle.
 
 ```swift
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 final class Beacon: RiggedPet {
     static let id = "beacon"
@@ -163,7 +185,7 @@ The snapshot command writes asleep, groove, beat, loud and booped poses. For a s
 
 ### Contribute your pet
 
-Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
+Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. Skins draw through the Core Graphics calls on `CGContext`. On Linux these come from a cairo-backed stand-in that covers only the calls the current pets use, so if your skin needs another call, add it to [Graphics.swift](Sources/DancePet/Linux/Graphics.swift) or say in your PR that you could not test on Linux. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
 
 ## Inside the engine
 
@@ -173,4 +195,6 @@ Start a branch with `git switch -c pet/beacon`. Include one original character p
 | [MusicDirector](Sources/DancePet/Core/MusicDirector.swift) | Classifies the section and chooses the next phrase. |
 | [DanceScore](Sources/DancePet/Core/DanceScore.swift) | Samples dancer measurements, schedules foot contacts and adds musical accents. |
 | [CharacterRig](Sources/DancePet/Core/CharacterRig.swift) | Fits the pelvis to the contacts, solves limb targets and applies floorwork. |
-| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines. |
+| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines on macOS. |
+| [LinuxApp](Sources/DancePet/Linux/LinuxApp.swift) | Does the same on Linux with GTK, and [LinuxSystemAudio](Sources/DancePet/Linux/LinuxSystemAudio.swift) captures audio through PulseAudio. |
+| [Graphics](Sources/DancePet/Linux/Graphics.swift) | Provides the Core Graphics calls the skins use on Linux, drawn with cairo. |

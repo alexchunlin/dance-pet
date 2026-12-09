@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import CoreBluetooth
 import Foundation
 
@@ -234,3 +236,4 @@ final class PartyRadio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         guestLink?.flush()
     }
 }
+#endif

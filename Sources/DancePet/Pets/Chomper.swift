@@ -1,4 +1,8 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 /// A spotted, potted piranha plant that snaps its jaws on the beat.
 final class Chomper: Pet {

@@ -1,4 +1,8 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 struct LighterGesture {
     var visible = false

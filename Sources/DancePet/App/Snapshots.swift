@@ -1,4 +1,8 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 /// Renders pets in fixed poses to PNG files, so you can check a pet (or show it in a PR) without music.
 enum Snapshots {
@@ -32,6 +36,8 @@ enum Snapshots {
                 beatTime.sinceBeat = 0
                 pet.beat(beatTime)     // lets pets spawn their beat effects
 
+                let file = url.appendingPathComponent("\(type.id)-\(name).png")
+                #if canImport(Cocoa)
                 guard let rep = NSBitmapImageRep(
                     bitmapDataPlanes: nil, pixelsWide: Int(PetCanvas.size.width) * scale,
                     pixelsHigh: Int(PetCanvas.size.height) * scale, bitsPerSample: 8, samplesPerPixel: 4,
@@ -43,9 +49,15 @@ enum Snapshots {
                 pet.draw(in: ctx.cgContext, dance: dance)
                 ctx.flushGraphics()
                 NSGraphicsContext.restoreGraphicsState()
-
-                let file = url.appendingPathComponent("\(type.id)-\(name).png")
                 try? rep.representation(using: .png, properties: [:])?.write(to: file)
+                #else
+                guard let ctx = CGContext(data: nil, width: Int(PetCanvas.size.width) * scale,
+                                          height: Int(PetCanvas.size.height) * scale, bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: nil, bitmapInfo: 0) else { continue }
+                ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+                pet.draw(in: ctx, dance: dance)
+                _ = ctx.writePNG(to: file.path)
+                #endif
                 print(file.path)
             }
         }

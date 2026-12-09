@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import Cocoa
 import XCTest
 @testable import DancePet
@@ -185,3 +187,4 @@ final class NearbyPartyTests: XCTestCase {
         }
     }
 }
+#endif

@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// Turns audio measurements into a smooth dance state every frame.
 final class DanceEngine {

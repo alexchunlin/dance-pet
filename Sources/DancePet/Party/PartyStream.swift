@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import CoreBluetooth
 import Foundation
 
@@ -83,3 +85,4 @@ final class PartyStream: NSObject, StreamDelegate, PartyConnection {
         ended?()
     }
 }
+#endif

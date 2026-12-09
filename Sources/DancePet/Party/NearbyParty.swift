@@ -1,3 +1,5 @@
+#if os(macOS)
+// Nearby parties use AppKit and CoreBluetooth, so they are part of the Mac app only.
 import Cocoa
 
 /// The panel stays accessible on the owner's desktop while their pet visits another Mac.
@@ -217,3 +219,4 @@ final class NearbyParty: NSObject {
         }
     }
 }
+#endif
