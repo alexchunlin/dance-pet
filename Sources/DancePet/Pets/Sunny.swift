@@ -37,6 +37,9 @@ final class Sunny: ToonPet {
     // A wide, flat bill: upper half orange, lower half a darker orange.
     private static let beakFront = [".kkkkk.", "koooook", "kpppppk", ".kkkkk."]
     private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
+    // Side-on the same beak, a pixel shorter from back to tip.
+    private static let beakSide = [".kkkk.", "kooook", "kppppk", ".kkkk."]
+    private static let beakSideOpen = [".kkkk.", "kooook", "kkrrkk", ".kppk.", "..kk.."]
     // Tall, narrow eyes look the same from the front and turned, so the pair always matches.
     private static let eyeOpen = [".k.", "kwk", "kkk", "kkk", ".k."]
     private static let eyeBlink = ["kkk"]
@@ -416,6 +419,8 @@ final class Sunny: ToonPet {
         // pixel where it passes right under an eye so their outlines don't merge.
         let underEye = eyes.contains { abs($0.x - beakX) < 3 }
         let eyeTop = (center.y + 4).rounded(.down)
-        sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX, top: eyeTop - (underEye ? 5 : 4))
+        // Side-on it is a pixel shorter, its tip staying where it was.
+        let beak = sideView ? (singing ? Self.beakSideOpen : Self.beakSide) : (singing ? Self.beakFrontOpen : Self.beakFront)
+        sprite(&cv, beak, centerX: beakX + (sideView ? ahead * 0.5 : 0), top: eyeTop - (underEye ? 5 : 4))
     }
 }
