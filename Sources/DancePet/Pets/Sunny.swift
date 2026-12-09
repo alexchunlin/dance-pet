@@ -16,8 +16,8 @@ final class Sunny: ToonPet {
         CharacterRig(limbs: [
             RigLimb(.foot, 91, 46, 87, 10, 19, 19, bend: -1, side: -1),
             RigLimb(.foot, 109, 46, 113, 10, 19, 19, bend: 1, side: 1),
-            RigLimb(.hand, 66, 122, 42, 86, 23, 23, bend: 1, side: -1),
-            RigLimb(.hand, 134, 122, 158, 86, 23, 23, bend: -1, side: 1),
+            RigLimb(.hand, 68, 104, 50, 68, 21, 21, bend: 1, side: -1),
+            RigLimb(.hand, 132, 104, 150, 68, 21, 21, bend: -1, side: 1),
         ])
     }
 
@@ -29,7 +29,7 @@ final class Sunny: ToonPet {
     private static func color(_ c: Character) -> UInt32 { colors[c]! }
 
     // Sizes in grid cells (5 points each).
-    private let chest = (rx: 7.5, ry: 7.5), waist = (rx: 8.2, ry: 6.0), pelvis = (rx: 8.4, ry: 7.0), head = (rx: 7.5, ry: 6.5)
+    private let chest = (rx: 7.5, ry: 7.5), waist = (rx: 8.2, ry: 6.0), pelvis = (rx: 8.4, ry: 7.0), head = (rx: 8.6, ry: 7.6)
 
     // Sprites, rows top to bottom. Side views face right and are mirrored to face left.
     private static let footFront = [".kkkkk.", "kooooook", "kkkkkkk"]
@@ -39,7 +39,7 @@ final class Sunny: ToonPet {
     private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
     private static let beakSide = ["kkkkk.", "oooook", "ppppk.", "kkkk.."]
     private static let beakSideOpen = ["kkkkk.", "oooook", "kkkkk.", "rrk...", "ppk...", "kk...."]
-    private static let eyeOpen = [".kk.", "kwkk", "kkkk", ".kk."]
+    private static let eyeOpen = [".kk.", "kwkk", "kkkk", "kkwk", ".kk."]
     private static let eyeBlink = ["kkkk"]
     private static let eyeAsleep = ["k..k", ".kk."]
     private static let eyeSquint = ["k..", ".k.", "k.."]   // ">", mirrored for "<"
@@ -89,7 +89,7 @@ final class Sunny: ToonPet {
         // Chest and hips are separate shapes that follow the rig, so Sunny can twist, lean and bend.
         let hipCenter = cell(CGPoint(x: 100, y: 62).applying(pose.torso))
         let chestCenter = cell(CGPoint(x: 100, y: 108).applying(pose.chest))
-        let headCenter = cell(CGPoint(x: 100, y: 146).applying(pose.chest))
+        let headCenter = cell(CGPoint(x: 100, y: 144).applying(pose.chest))
         // Penguins are nearly as deep as they are wide, so the body barely narrows when it turns.
         func width(_ bearing: BodyBearing) -> Double { max(0.8, abs(bearing.frontal) + 0.35 * abs(bearing.lateral)) }
         // A middle section between chest and hips keeps the body one smooth shape however it bends.
@@ -168,7 +168,8 @@ final class Sunny: ToonPet {
 
         for arm in flippers where !behind(arm) { flipper(arm, far: false) }
         fill(parts.suffix(1))
-        face(&cv, headCenter, view: view, dance: d)
+        var faceCanvas = PixelCanvas()
+        face(&faceCanvas, headCenter, view: view, dance: d)
 
         for leg in legs {
             let tip = cell(leg.tip)
@@ -179,6 +180,17 @@ final class Sunny: ToonPet {
             }
         }
         cv.render(in: g)
+
+        // When the whole body tips over, as in Kickout or the Worm, the face stays nearly upright
+        // so the bill keeps hanging below the eyes instead of slanting into them.
+        let tip = atan2(pose.stage.b, pose.stage.a)
+        g.saveGState()
+        let pivot = CGPoint(x: headCenter.x * 5, y: headCenter.y * 5)
+        g.translateBy(x: pivot.x, y: pivot.y)
+        g.rotate(by: -0.85 * tip)
+        g.translateBy(x: -pivot.x, y: -pivot.y)
+        faceCanvas.render(in: g)
+        g.restoreGState()
     }
 
     private func face(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
@@ -194,7 +206,7 @@ final class Sunny: ToonPet {
             let x = center.x + sin(angle) * head.rx * 0.78
             if view.frontal > 0.3 {
                 let cheek = center.x + sin(view.yaw + side * 1.0) * head.rx * 0.82
-                cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)), Int((center.y - 2.5).rounded(.down)),
+                cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 3).rounded(.down)),
                          glow > 0.5 ? 0xff7f6e : 0xffa391)
             }
             let rows: [String]
@@ -208,12 +220,12 @@ final class Sunny: ToonPet {
             } else {
                 rows = Self.eyeOpen
             }
-            sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 3, mirror: mirror)
+            sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 2 + Double(rows.count / 2), mirror: mirror)
         }
 
         guard view.frontal > -0.1 else { return }
         let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
-        let top = center.y - 0.5
+        let top = center.y - 1.5
         if abs(view.lateral) < 0.55 {
             let beakX = center.x + view.lateral * head.rx * 0.6
             sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
