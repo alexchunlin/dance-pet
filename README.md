@@ -9,7 +9,7 @@ Dance Pet puts a character on your Mac or Linux desktop that dances to the music
 
 | Sunny |
 |:-:|
-| <img src="docs/pets/sunny.png" width="110" alt="Sunny, a yellow pixel-art penguin"> |
+| <img src="docs/pets/sunny.png" width="110" alt="Sunny, a yellow pixel-art penguin in a blue beanie"> |
 | `sunny` |
 
 ## Try it

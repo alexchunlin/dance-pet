@@ -4,7 +4,7 @@ import Cocoa
 import Foundation
 #endif
 
-/// A yellow penguin drawn as pixel art on a 40 × 50 grid. Its tuft springs up with the hi-hats
+/// A yellow penguin in a knit beanie, drawn as pixel art on a 40 × 50 grid. Its pom-pom bounces with the hi-hats
 /// and its beak opens to sing along.
 final class Sunny: ToonPet {
     override class var id: String { "sunny" }
@@ -29,7 +29,7 @@ final class Sunny: ToonPet {
     private static func color(_ c: Character) -> UInt32 { colors[c]! }
 
     // Sizes in grid cells (5 points each).
-    private let chest = (rx: 7.5, ry: 7.5), waist = (rx: 8.2, ry: 6.0), pelvis = (rx: 8.4, ry: 7.0), head = (rx: 8.6, ry: 7.6)
+    private let chest = (rx: 6.8, ry: 7.5), waist = (rx: 7.3, ry: 6.0), pelvis = (rx: 7.6, ry: 7.0), head = (rx: 8.2, ry: 7.6)
 
     // Sprites, rows top to bottom. Side views face right and are mirrored to face left.
     private static let footFront = [".kkkkk.", "kooooook", "kkkkkkk"]
@@ -118,8 +118,8 @@ final class Sunny: ToonPet {
         }
         for arm in flippers where behind(arm) { flipper(arm, far: true) }
 
-        // The tail pokes out behind when Sunny turns away.
-        let away = hips.lateral > 0.25 ? -1.0 : (hips.lateral < -0.25 ? 1.0 : 0.0)
+        // The tail points away from where the hips face, sliding smoothly round as Sunny turns.
+        let away = -hips.lateral
         func tail() {
             let root = cell(CGPoint(x: 100 + 30 * away, y: 36).applying(pose.torso))
             let tip = cell(CGPoint(x: 100 + 46 * away, y: 28).applying(pose.torso))
@@ -127,18 +127,6 @@ final class Sunny: ToonPet {
             stroke(&cv, root, tip, 1.1, 0.4, shade)
         }
         if hips.frontal > -0.3 { tail() }
-
-        // Tuft: three feathers behind the top of the head.
-        let bounce = d.audio.treble * d.awake - 0.5 * (1 - d.awake)
-        let crown = (x: headCenter.x + view.lateral * 1.5, y: headCenter.y + head.ry - 1.5)
-        for (i, lean) in [-1.0, 0.0, 1.0].enumerated() {
-            let sway = 0.6 * sin(d.time * 4 + Double(i) * 2)
-            let height = (i == 1 ? 4.0 : 3.0) + 1.5 * bounce
-            let base = (x: crown.x + lean * 0.6, y: crown.y)
-            let tip = (x: crown.x + lean * (1.6 - 0.5 * bounce) + sway, y: crown.y + height)
-            stroke(&cv, base, tip, 1.5, 1.4, k)
-            stroke(&cv, base, tip, 0.5, 0.5, y)
-        }
 
         // Head and body share one outline, then each is shaded on its lower right.
         // One outline goes round head and body together. The head is filled after the flippers so they
@@ -168,6 +156,7 @@ final class Sunny: ToonPet {
 
         for arm in flippers where !behind(arm) { flipper(arm, far: false) }
         fill(parts.suffix(1))
+        beanie(&cv, headCenter, view: view, dance: d)
         var faceCanvas = PixelCanvas()
         face(&faceCanvas, headCenter, view: view, dance: d)
 
@@ -193,6 +182,24 @@ final class Sunny: ToonPet {
         g.restoreGState()
     }
 
+    /// A knit beanie with a turned-up cuff and a pom-pom that bounces with the hi-hats.
+    private func beanie(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
+        let k = Self.color("k"), knit: UInt32 = 0x3d8fe0, knitShade: UInt32 = 0x2b6cb8, cuff: UInt32 = 0x7cc0f5
+        let base = center.y + 5.2, low = Int(base.rounded(.down))
+        let dome = (x: center.x + view.lateral * 0.5, y: base)
+        let bounce = d.audio.treble * d.awake
+        let pom = (x: dome.x - view.lateral * 1.2 + 0.4 * sin(d.time * 3), y: base + 8.6 + 0.8 * bounce)
+        ellipse(&cv, pom, 2.6, 2.4, k)
+        ellipse(&cv, pom, 1.7, 1.5, 0xffffff)
+        cv.ellipse(cx: dome.x, cy: dome.y, rx: head.rx + 1.4, ry: 8.0, rows: low...(low + 10), k)
+        cv.ellipse(cx: dome.x, cy: dome.y, rx: head.rx + 0.4, ry: 7.0, rows: (low + 1)...(low + 10), knitShade)
+        cv.ellipse(cx: dome.x - 0.7, cy: dome.y, rx: head.rx - 0.3, ry: 6.5, rows: (low + 1)...(low + 10), knit)
+        cv.ellipse(cx: dome.x, cy: dome.y, rx: head.rx + 0.4, ry: 7.0, rows: (low + 1)...(low + 2), cuff)
+        // A row of ribbing on the cuff.
+        let left = Int((dome.x - head.rx).rounded(.down)), right = Int((dome.x + head.rx).rounded(.down))
+        for x in stride(from: left + 1, through: right - 1, by: 2) { cv.set(x, low + 2, knitShade) }
+    }
+
     private func face(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
         guard view.frontal > -0.25 else { return }
         let mask = (x: center.x + view.lateral * head.rx * 0.38, y: center.y - 0.6)
@@ -206,7 +213,7 @@ final class Sunny: ToonPet {
             let x = center.x + sin(angle) * head.rx * 0.78
             if view.frontal > 0.3 {
                 let cheek = center.x + sin(view.yaw + side * 1.0) * head.rx * 0.82
-                cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 3).rounded(.down)),
+                cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 1).rounded(.down)),
                          glow > 0.5 ? 0xff7f6e : 0xffa391)
             }
             let rows: [String]
