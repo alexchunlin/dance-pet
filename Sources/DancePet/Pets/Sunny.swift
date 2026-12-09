@@ -44,6 +44,12 @@ final class Sunny: ToonPet {
     private static let eyeAsleep = ["k..k", ".kk."]
     private static let eyeSquint = ["k..", ".k.", "k.."]   // ">", mirrored for "<"
 
+    /// The head's half-width in cells. A penguin's head is shallower front to back than it is wide,
+    /// so it narrows as Sunny turns to profile.
+    private func headWidth(_ view: BodyBearing) -> Double { head.rx * (1 - 0.22 * abs(view.lateral)) }
+    /// How far the muzzle's centre sits out from the head's centre, as a fraction of its width, and its radius.
+    private let muzzle = (reach: 0.75, radius: 3.8)
+
     private func cell(_ p: CGPoint) -> (x: Double, y: Double) { (Double(p.x) / 5, Double(p.y) / 5) }
 
     private func ellipse(_ cv: inout PixelCanvas, _ c: (x: Double, y: Double), _ rx: Double, _ ry: Double, _ color: UInt32) {
@@ -125,10 +131,12 @@ final class Sunny: ToonPet {
                     (chestCenter, chest.rx * width(ribs), chest.ry)]
         // In profile a rounded muzzle bulges toward the way Sunny faces, so the face sits on it
         // instead of being pressed against the side of the head.
-        var headShapes = [(headCenter, head.rx, head.ry)]
+        let hrx = headWidth(view)
+        var headShapes = [(headCenter, hrx, head.ry)]
         let profile = max(0, abs(view.lateral) - 0.3) / 0.7
         if profile > 0, view.frontal > -0.2 {
-            headShapes.append(((headCenter.x + view.lateral * head.rx * 0.75, headCenter.y - 1.8), 4.6 * profile, 4.2 * profile))
+            headShapes.append(((headCenter.x + view.lateral * hrx * muzzle.reach, headCenter.y - 1.8),
+                               muzzle.radius * profile, muzzle.radius * profile))
         }
 
         let legs = pose.limbs.filter { $0.limb.role == .foot }
@@ -212,7 +220,7 @@ final class Sunny: ToonPet {
         let k = Self.color("k"), red: UInt32 = 0xe8424f, blue: UInt32 = 0x3d8fe0, brim: UInt32 = 0x2b6cb8
         // The cap's lowest row sits just above the eyes.
         let low = Int((center.y + 2).rounded(.down)) + 3
-        let cx = center.x + view.lateral * 0.6, rx = head.rx - 0.8, ry = 5.6
+        let cx = center.x + view.lateral * 0.6, rx = headWidth(view) - 0.8, ry = 5.6
         let base = low + 1
         cv.ellipse(cx: cx, cy: Double(base), rx: rx + 1, ry: ry + 1, rows: low...(base + 7), k)
         // Panels: alternate red and blue, sliding round as Sunny turns.
@@ -258,17 +266,18 @@ final class Sunny: ToonPet {
     private func face(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, profile: Double,
                       dance d: DanceState) {
         guard view.frontal > -0.25 else { return }
+        let hrx = headWidth(view)
         // Each eye sits a little around the head, so in profile only the near one shows. Clamp so an
         // eye never reaches the head's outline.
         let eyes: [(side: Double, x: Double)] = [-1.0, 1.0].compactMap { side in
             let angle = view.yaw + side * 0.6
             guard cos(angle) > 0.4 else { return nil }
-            return (side, center.x + max(-(head.rx - 3), min(head.rx - 3, sin(angle) * head.rx * 0.78)))
+            return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)))
         }
         guard let first = eyes.first, let last = eyes.last else { return }
         // The cream mask wraps just around the eyes, reaching forward onto the muzzle in profile.
         var left = first.x - 3.2, right = last.x + 3.2
-        let muzzleFront = center.x + view.lateral * head.rx * 0.75 + (view.lateral > 0 ? 1 : -1) * 4.6 * profile
+        let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + (view.lateral > 0 ? 1 : -1) * muzzle.radius * profile
         if profile > 0 {
             if view.lateral > 0 { right = max(right, muzzleFront - 0.5) } else { left = min(left, muzzleFront + 0.5) }
         }
@@ -277,7 +286,7 @@ final class Sunny: ToonPet {
         let glow = d.audio.bass * d.awake
         for (side, x) in eyes {
             if view.frontal > 0.3 {
-                let cheek = center.x + sin(view.yaw + side * 1.0) * head.rx * 0.82
+                let cheek = center.x + sin(view.yaw + side * 1.0) * hrx * 0.82
                 cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 1).rounded(.down)),
                          glow > 0.5 ? 0xff7f6e : 0xffa391)
             }
@@ -299,7 +308,7 @@ final class Sunny: ToonPet {
         let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
         let top = center.y - 1.5
         if abs(view.lateral) < 0.55 {
-            let beakX = center.x + view.lateral * head.rx * 0.6
+            let beakX = center.x + view.lateral * hrx * 0.6
             sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
         } else {
             // The bill's base sits on the muzzle and its tip sticks out past it.
