@@ -79,8 +79,9 @@ final class PartyVisit {
         }
         if now - lastReceived > 10 { lost(now: now); return }
         if hosting {
-            if probeAt == nil && now >= nextProbe {
+            if (probeAt == nil || clockOffset == nil) && now >= nextProbe {
                 probeAt = now
+                nextProbe = now + 2
                 send(.control(.probe))
             }
             if let clockOffset, !awaitingFrame, now >= nextFrame {

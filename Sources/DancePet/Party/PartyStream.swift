@@ -1,8 +1,16 @@
 import CoreBluetooth
 import Foundation
 
+protocol PartyConnection: AnyObject {
+    var received: ((PartyPacket) -> Void)? { get set }
+    var ended: (() -> Void)? { get set }
+    func open()
+    func send(_ packet: PartyPacket)
+    func close()
+}
+
 /// Stream callbacks run on the app's main run loop alongside the party state machine.
-final class PartyStream: NSObject, StreamDelegate {
+final class PartyStream: NSObject, StreamDelegate, PartyConnection {
     private let channel: CBL2CAPChannel?
     private let input: InputStream
     private let output: OutputStream

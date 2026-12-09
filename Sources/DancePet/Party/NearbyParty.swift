@@ -5,7 +5,7 @@ final class NearbyParty: NSObject {
     private enum Mode { case idle, hosting, browsing, joining, ending }
     private struct Peer {
         let visit: PartyVisit
-        let stream: PartyStream
+        let stream: PartyConnection
         let visitor: PartyVisitor?
     }
 
@@ -103,13 +103,14 @@ final class NearbyParty: NSObject {
     @objc private func join() {
         guard mode == .browsing, let id = choices.selectedItem?.representedObject as? UUID else { return }
         mode = .joining
-        connectionDeadline = now + 30
+        connectionDeadline = now + 90
         status = "Connecting to \(radio?.names[id] ?? "the host")…"
+        status += " Accept the Bluetooth pairing prompt on both Macs if asked."
         radio?.join(id)
         refresh()
     }
 
-    private func connect(_ id: UUID, stream: PartyStream) {
+    private func connect(_ id: UUID, stream: PartyConnection) {
         let hosting = mode == .hosting
         guard hosting || mode == .joining, peers[id] == nil, peers.count < (hosting ? 4 : 1) else { stream.close(); return }
         connectionDeadline = nil

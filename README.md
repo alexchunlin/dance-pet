@@ -30,7 +30,7 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 Build and open `build/Dance Pet.app` on each Mac using `scripts/build-app.sh`. Your friend can build their own version with their custom pet registered. Both copies need the nearby-party feature. Turn on Bluetooth and allow Dance Pet to use it when macOS asks.
 
 1. **On the Mac playing music**, right-click the pet, open **Nearby Dance Party…** and choose **Host a Party**. Up to four friends can visit at once.
-2. **On each friend’s Mac**, select their pet first. Right-click it, open **Nearby Dance Party…**, choose **Find Nearby Parties**, select the host and click **Send My Pet**. Accept the macOS Bluetooth pairing prompt if one appears.
+2. **On each friend’s Mac**, select their pet first. Right-click it, open **Nearby Dance Party…**, choose **Find Nearby Parties**, select the host and click **Send My Pet**. Accept the macOS Bluetooth pairing prompt on both Macs if it appears. If the host is found but the data channel fails to open, update both copies and start the party again. They can also transfer over encrypted Bluetooth characteristics when the primary channel is unavailable.
 3. Watch the pet dissolve on its home screen and materialize beside the host. Its owner’s Dance Studio now follows the host’s audio. The owner can choose **Automatic choreography** to let the visitor pick its own moves.
 4. Choose **Bring My Pet Home** on the friend’s Mac or **End Party** on the host. The beam plays in reverse. While a pet is away, right-click its small landing pad to reopen the controls. If the radio drops, a four-second timeout starts the return automatically.
 

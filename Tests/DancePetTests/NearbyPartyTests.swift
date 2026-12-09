@@ -114,6 +114,31 @@ final class NearbyPartyTests: XCTestCase {
         XCTAssertNil(PartySprite.decode(Data([0])))
     }
 
+    func testBackupChannelResumesAtChunkBoundary() {
+        let payload = Data((0..<2345).map { UInt8(truncatingIfNeeded: $0) })
+        let receiver = PartyGATTLink(chunkSize: 20) { _ in false }
+        var capacity = 1
+        var delivered = [Data]()
+        receiver.received = {
+            guard case .sprite(let bytes) = $0 else { return XCTFail("Expected sprite") }
+            delivered.append(bytes)
+        }
+        let sender = PartyGATTLink(chunkSize: 20) { bytes in
+            guard capacity > 0 else { return false }
+            XCTAssertLessThanOrEqual(bytes.count, 20)
+            capacity -= 1
+            receiver.receive(bytes)
+            return true
+        }
+        sender.send(.sprite(payload))
+        sender.send(.sprite(Data([7])))
+        XCTAssertTrue(delivered.isEmpty)
+        for _ in 0..<125 { capacity = 1; sender.flush() }
+        XCTAssertEqual(delivered, [payload, Data([7])])
+        receiver.receive(Data([255, 255, 255, 255]))
+        XCTAssertTrue(receiver.closed)
+    }
+
     func testDuplexStreamsUnderBackpressure() {
         func pipe() -> (InputStream, OutputStream) {
             var input: Unmanaged<CFReadStream>?
