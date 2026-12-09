@@ -37,11 +37,6 @@ final class Sunny: ToonPet {
     // A wide, flat bill: upper half orange, lower half a darker orange.
     private static let beakFront = [".kkkkk.", "koooook", "kpppppk", ".kkkkk."]
     private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
-    private static let beakSide = ["kkkkk.", "oooook", "ppppk.", "kkkk.."]
-    private static let beakSideOpen = ["kkkkk.", "oooook", "kkkkk.", "rrk...", "ppk...", "kk...."]
-    // Three-quarter view, between front and side: the upper bill reaches a little farther forward.
-    private static let beakQuarter = [".kkkkkk..", "koooooook", "kppppppk.", ".kkkkkk.."]
-    private static let beakQuarterOpen = [".kkkkkk..", "koooooook", "kkrrrrkk.", ".kppppk..", "..kkkk..."]
     // Tall, narrow eyes look the same from the front and turned, so the pair always matches.
     private static let eyeOpen = [".k.", "kwk", "kkk", "kkk", ".k."]
     private static let eyeBlink = ["kkk"]
@@ -327,11 +322,10 @@ final class Sunny: ToonPet {
             let angle = view.yaw + side * 0.6
             return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)), cos(angle))
         }
-        // The face has three views: front, three-quarter and side. Both eyes show from the front and in
-        // three-quarter view, and one eye from the side. In side view the near eye moves forward toward
-        // the bill, so no eye-sized space is left in front of it.
+        // Both eyes show until Sunny is turned nearly side-on, then only the near one. In side view the
+        // near eye moves forward toward the bill, so no eye-sized space is left in front of it.
         let ahead: Double = view.lateral >= 0 ? 1 : -1
-        let quarterView = abs(view.lateral) >= 0.4, sideView = abs(view.lateral) >= 0.8
+        let sideView = abs(view.lateral) >= 0.8
         let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + ahead * muzzle.radius * profile
         // How far the front of the face reaches from the head's centre: the head's side or the muzzle.
         let faceFront = max(hrx, abs(muzzleFront - center.x))
@@ -389,21 +383,12 @@ final class Sunny: ToonPet {
 
         guard view.frontal > -0.1 else { return }
         let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
-        // The bill sits just under the eyes. In three-quarter view it is right below both eyes, so it
-        // sits a pixel lower there to keep clear of them.
-        let top = center.y - 0.5
-        if sideView {
-            // The bill's base sits on the front of the face and its tip sticks out past it. Placing it
-            // from the front of the face keeps it from sitting back inside the head when Sunny is only
-            // partly turned.
-            let beakX = center.x + ahead * (faceFront + 1.2)
-            sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX, top: top, mirror: view.lateral < 0)
-        } else if quarterView {
-            let beakX = center.x + view.lateral * hrx * 0.6 + ahead * 0.5
-            sprite(&cv, singing ? Self.beakQuarterOpen : Self.beakQuarter, centerX: beakX, top: top - 1, mirror: view.lateral < 0)
-        } else {
-            let beakX = center.x + view.lateral * hrx * 0.6
-            sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
-        }
+        // One bill, drawn as from the front in every view so it keeps its shape as Sunny turns. It sits
+        // just under the eyes and slides smoothly toward the front of the face, sticking out past the
+        // head in profile.
+        let beakX = center.x + view.lateral * (faceFront - 0.5) + 0.5
+        // Where the bill slides right under an eye, it drops a pixel so their outlines don't merge.
+        let underEye = eyes.contains { abs($0.x - beakX) < 3 }
+        sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX, top: center.y - (underEye ? 1.5 : 0.5))
     }
 }
