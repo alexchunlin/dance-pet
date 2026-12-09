@@ -23,6 +23,19 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
 
+## Bring a friend’s pet to your desktop
+
+[Watch the two-screen teleport preview](docs/pets/nearby-party.gif)
+
+Build and open `build/Dance Pet.app` on each Mac using `scripts/build-app.sh`. Your friend can build their own version with their custom pet registered. Both copies need the nearby-party feature. Turn on Bluetooth and allow Dance Pet to use it when macOS asks.
+
+1. **On the Mac playing music**, right-click the pet, open **Nearby Dance Party…** and choose **Host a Party**. Up to four friends can visit at once.
+2. **On each friend’s Mac**, select their pet first. Right-click it, open **Nearby Dance Party…**, choose **Find Nearby Parties**, select the host and click **Send My Pet**. Accept the macOS Bluetooth pairing prompt if one appears.
+3. Watch the pet dissolve on its home screen and materialize beside the host. Its owner’s Dance Studio now follows the host’s audio. The owner can choose **Automatic choreography** to let the visitor pick its own moves.
+4. Choose **Bring My Pet Home** on the friend’s Mac or **End Party** on the host. The beam plays in reverse. While a pet is away, right-click its small landing pad to reopen the controls. If the radio drops, a four-second timeout starts the return automatically.
+
+The host sends beat counts and frequency envelopes over Bluetooth. Each friend’s Mac renders their own pet and sends back transparent frames, so the host can welcome a character they have never installed. The link carries no recorded audio or executable pet code. The visiting frame rate depends on the Bluetooth connection.
+
 ## What the engine can do
 
 | Capability | Where to see it |

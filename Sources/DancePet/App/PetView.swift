@@ -11,6 +11,7 @@ final class PetView: NSView {
     private var lastTick = ProcessInfo.processInfo.systemUptime
     private var lastOrigin: CGPoint?
 
+    let party = NearbyParty()
     private var studio: DanceStudio?
     private var tourMoves = DanceMove.allCases
     private var tourIndex: Int?
@@ -45,11 +46,15 @@ final class PetView: NSView {
         if let index = tourIndex, now >= advanceAt {
             startTour(at: (index + 1) % tourMoves.count)
         }
-        let frame = audio.state.snapshot()
+        let local = audio.state.snapshot()
+        let frame = party.audio ?? local
         if engine.update(frame) { pet.beat(engine.current) }
+        party.tick(now: now, local: local, hostWindow: window) {
+            PartySprite.encode { self.drawPet(in: $0) }
+        }
         if let studio, studio.isVisible, now >= refreshAt {
             studio.refresh(move: engine.current.move, manual: engine.manualMove,
-                           tourIndex: tourIndex, tourCount: tourMoves.count, mood: engine.director.mood, frame: frame)
+                           tourIndex: tourIndex, tourCount: tourMoves.count, mood: engine.director.mood, frame: frame, visiting: party.audio != nil)
             refreshAt = now + 0.08
         }
         needsDisplay = true
@@ -60,14 +65,25 @@ final class PetView: NSView {
         g.clear(bounds)
         g.saveGState()
         g.scaleBy(x: bounds.width / PetCanvas.size.width, y: bounds.height / PetCanvas.size.height)
+        let home = party.home
+        let now = ProcessInfo.processInfo.systemUptime
+        home.draw(in: g, now: now) { drawPet(in: g) }
+        if home.value(at: now) == 0 {
+            let pad = CGRect(x: 41, y: 5, width: 118, height: 22)
+            g.setFillColor(NSColor(hex: 0x12363d, alpha: 0.92).cgColor)
+            g.fillEllipse(in: pad)
+            Draw.text("Away · right-click", at: CGPoint(x: 100, y: 16), size: 10, color: .white)
+        } else if party.audio == nil { drawStatus(g) }
+        g.restoreGState()
+    }
+
+    private func drawPet(in g: CGContext) {
         g.saveGState()
         engine.current.drawChoreography(in: g, articulated: pet.animatesBody(for: engine.current.move)) { state in
             pet.draw(in: g, dance: state)
         }
         g.restoreGState()
         routine?.draw(in: g, dance: engine.current)
-        drawStatus(g)
-        g.restoreGState()
     }
 
     /// A small note above the pet when it can't hear anything.
@@ -101,8 +117,10 @@ final class PetView: NSView {
         case .needsPermission: "Needs Screen & System Audio Recording permission"
         case .failed(let e): "Error: \(e)"
         }
-        m.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        m.addItem(withTitle: party.audio == nil ? status : "● Dancing to the party host’s audio", action: nil, keyEquivalent: "")
         m.addItem(item("Open Dance Studio…", #selector(showStudio), nil))
+
+        m.addItem(item("Nearby Dance Party…", #selector(showParty), nil))
 
         if let routine {
             m.addItem(item(routine.previewTitle, #selector(previewRoutine), nil))
@@ -110,7 +128,7 @@ final class PetView: NSView {
 
         m.addItem(.separator())
         for type in PetRegistry.all {
-            let it = item("\(type.displayName)  ·  by \(type.author)", #selector(choosePet(_:)), type.id)
+            let it = item("\(type.displayName)  ·  by \(type.author)", party.petIsTraveling ? nil : #selector(choosePet(_:)), type.id)
             it.state = Swift.type(of: pet).id == type.id ? .on : .off
             m.addItem(it)
         }
@@ -130,7 +148,7 @@ final class PetView: NSView {
         return m
     }
 
-    private func item(_ title: String, _ action: Selector, _ object: Any?) -> NSMenuItem {
+    private func item(_ title: String, _ action: Selector?, _ object: Any?) -> NSMenuItem {
         let it = NSMenuItem(title: title, action: action, keyEquivalent: "")
         it.target = self
         it.representedObject = object
@@ -163,6 +181,8 @@ final class PetView: NSView {
         engine.manualMove = tourMoves[index]
         advanceAt = ProcessInfo.processInfo.systemUptime + 5
     }
+
+    @objc private func showParty() { party.show() }
 
     @objc private func showStudio() { openStudio(touring: false) }
 

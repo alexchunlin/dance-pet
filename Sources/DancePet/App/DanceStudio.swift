@@ -2,6 +2,8 @@ import Cocoa
 
 /// A companion panel for selecting choreography and watching the eight analysis envelopes.
 final class DanceStudio: NSPanel {
+    private let sourceLabel = NSTextField(labelWithString: "")
+    private let localSource: String
     private let picker = NSPopUpButton()
     private let titleLabel = NSTextField(labelWithString: "")
     private let detail = NSTextField(wrappingLabelWithString: "")
@@ -21,6 +23,7 @@ final class DanceStudio: NSPanel {
     }
 
     init(simulated: Bool, select: @escaping (DanceMove?) -> Void, tour: @escaping ([DanceMove]) -> Void) {
+        localSource = simulated ? "Simulated audio • silent preview" : "System audio"
         self.selectMove = select
         self.tour = tour
         super.init(contentRect: NSRect(x: 0, y: 0, width: 372, height: 500),
@@ -50,7 +53,8 @@ final class DanceStudio: NSPanel {
         body.addArrangedSubview(NSStackView(views: [turns, isolations]))
         body.addArrangedSubview(NSButton(title: "Tour party & breaking", target: self, action: #selector(tourParty)))
         detail.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
-        body.addArrangedSubview(NSTextField(labelWithString: simulated ? "Simulated audio • silent preview" : "System audio"))
+        sourceLabel.stringValue = localSource
+        body.addArrangedSubview(sourceLabel)
         let grid = NSGridView(views: zip(meters, indicators).map { [NSTextField(labelWithString: $0.0), $0.1] })
         grid.rowSpacing = 6
         body.addArrangedSubview(grid)
@@ -80,7 +84,8 @@ final class DanceStudio: NSPanel {
     @objc private func tourParty() { tour(DanceMove.partyTour) }
     @objc private func tourTurns() { tour([.brightSpin, .twerk, .bodyWave, .houseJack, .runningMan]) }
 
-    func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot) {
+    func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot, visiting: Bool) {
+        sourceLabel.stringValue = visiting ? "Party host’s audio" : localSource
         currentMove = move
         let prefix = tourIndex.map { "\($0 + 1)/\(tourCount)  " } ?? ""
         titleLabel.stringValue = prefix + move.title

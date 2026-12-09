@@ -14,7 +14,7 @@ protocol AudioSource: AnyObject {
 }
 
 /// Normalized estimates from the mixed audio, not isolated instrument tracks.
-struct AudioFeatures {
+struct AudioFeatures: Codable {
     var kick = 0.0
     var snare = 0.0
     var hiHat = 0.0
