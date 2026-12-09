@@ -26,7 +26,10 @@ private func connect<Arguments>(_ object: UnsafeMutableRawPointer?, _ signal: St
                                 _ trampoline: GCallback, _ body: @escaping (Arguments) -> Int32) {
     let handler = Handler(body)
     handlers.append(handler)
-    g_signal_connect_data(object, signal, trampoline, Unmanaged.passUnretained(handler).toOpaque(), nil, GConnectFlags(0))
+    // Older GLib headers import GConnectFlags as a plain integer and newer ones as an option set; both are
+    // four bytes, so reinterpreting zero (no flags) compiles against either.
+    let noFlags = unsafeBitCast(UInt32(0), to: GConnectFlags.self)
+    g_signal_connect_data(object, signal, trampoline, Unmanaged.passUnretained(handler).toOpaque(), nil, noFlags)
 }
 
 /// A signal with no arguments besides the sender, such as "clicked", "activate" or "changed".
