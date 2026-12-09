@@ -415,13 +415,10 @@ final class Sunny: ToonPet {
         // head in profile.
         let beakX = center.x + view.lateral * (faceFront - 0.5) + 0.5
         // Its height is counted from the eyes' top row, so the two never shift against each other as
-        // the head bobs. It sits high, its top level with the bottom of the eyes, and drops just one
-        // pixel where it passes right under an eye so their outlines don't merge.
-        // Side-on it stays at the higher spot even below the peeking far eye, which reads better.
-        let underEye = !sideView && eyes.contains { abs($0.x - beakX) < 3 }
+        // the head bobs or turns: its top is always level with the bottom of the eyes.
         let eyeTop = (center.y + 4).rounded(.down)
         // Side-on it is a pixel shorter, its tip staying where it was.
         let beak = sideView ? (singing ? Self.beakSideOpen : Self.beakSide) : (singing ? Self.beakFrontOpen : Self.beakFront)
-        sprite(&cv, beak, centerX: beakX + (sideView ? ahead * 0.5 : 0), top: eyeTop - (underEye ? 5 : 4))
+        sprite(&cv, beak, centerX: beakX + (sideView ? ahead * 0.5 : 0), top: eyeTop - 4)
     }
 }
