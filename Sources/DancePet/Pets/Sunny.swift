@@ -165,10 +165,10 @@ final class Sunny: ToonPet {
         }
 
         let flippers = pose.limbs.filter { $0.limb.role == .hand }
-        // How far Sunny is turned toward a side view: 0 facing front, 1 in profile.
-        let turn = min(1, max(0, (abs(ribs.lateral) - 0.15) / 0.45))
-        func isFar(_ arm: LimbPose) -> Bool { turn > 0 && arm.limb.side != ribs.nearSide }
-        func flipper(_ cv: inout PixelCanvas, _ arm: LimbPose, far: Bool) {
+        // Flippers sit in front of the body, except the far one when Sunny is turned sideways.
+        let sideways = abs(ribs.lateral) > 0.35
+        func behind(_ arm: LimbPose) -> Bool { sideways && arm.limb.side != ribs.nearSide }
+        func flipper(_ arm: LimbPose, far: Bool) {
             let a = place(arm.start)
             var j = place(arm.joint), t = place(arm.tip)
             j.x += arm.limb.side * 0.6 * impact; t.x += arm.limb.side * 1.6 * impact; t.y += 1.2 * impact
@@ -179,7 +179,7 @@ final class Sunny: ToonPet {
             let before = cv.px
             // Broad at the shoulder, tapering to a rounded tip.
             stroke(&cv, a, mid, 3.4, 3.2, k); stroke(&cv, mid, j, 3.2, 2.8, k); stroke(&cv, j, t, 2.8, 1.9, k)
-            let fill = y
+            let fill = far ? shade : y
             stroke(&cv, a, mid, 2.5, 2.3, fill); stroke(&cv, mid, j, 2.3, 1.9, fill); stroke(&cv, j, t, 1.9, 1.0, fill)
             // The flipper grows out of the body, so the rounded end of its outline at the shoulder is
             // dropped wherever it lies over the body. The lines along its sides, and any outline past the
@@ -199,6 +199,7 @@ final class Sunny: ToonPet {
             }
         }
         for leg in legs where footBehind(leg) { foot(leg) }
+        for arm in flippers where behind(arm) { flipper(arm, far: true) }
 
         // The tail points away from where the hips face, sliding smoothly round as Sunny turns.
         let away = -hips.lateral
@@ -232,23 +233,7 @@ final class Sunny: ToonPet {
         }
         if hips.frontal <= -0.3 { tail() }
 
-        // The far flipper slides behind the body as Sunny turns: starting at the shoulder, more of the
-        // part over the body is hidden and the rest darkens, until in profile only what sticks out
-        // past the body shows.
-        for arm in flippers where isFar(arm) {
-            var layer = PixelCanvas()
-            flipper(&layer, arm, far: true)
-            let a = place(arm.start), tip = place(arm.tip)
-            let span2 = max(0.001, (tip.x - a.x) * (tip.x - a.x) + (tip.y - a.y) * (tip.y - a.y))
-            let light = y | 0xFF00_0000
-            for i in layer.px.indices where layer.px[i] != 0 {
-                let px = Double(i % PixelCanvas.w) + 0.5, py = Double(i / PixelCanvas.w) + 0.5
-                let reach = ((px - a.x) * (tip.x - a.x) + (py - a.y) * (tip.y - a.y)) / span2
-                if cv.px[i] != 0, reach < turn * 1.8 - 0.2 { continue }
-                cv.px[i] = layer.px[i] == light && reach < turn * 2.2 - 0.1 ? shade | 0xFF00_0000 : layer.px[i]
-            }
-        }
-        for arm in flippers where !isFar(arm) { flipper(&cv, arm, far: false) }
+        for arm in flippers where !behind(arm) { flipper(arm, far: false) }
         for (c, rx, ry) in headShapes { ellipse(&cv, c, rx, ry, shade) }
         for (c, rx, ry) in headShapes { ellipse(&cv, (c.x - 0.8, c.y + 0.6), rx - 0.8, ry - 0.6, y) }
         propellerCap(&cv, headCenter, view: view, dance: d)
@@ -315,22 +300,27 @@ final class Sunny: ToonPet {
             let angle = view.yaw + side * 0.6
             return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)), cos(angle))
         }
-        // As Sunny turns, the far eye narrows, then hides before it crowds the near one, so in
-        // profile only the near eye shows.
-        let near = placed.max { $0.facing < $1.facing }!
+        // Turned to the side, the near eye moves forward toward the bill, and the far eye slides toward
+        // the front of the face, staying while there is room for it between the near eye and the front.
+        // It hides only once there is no longer room for an eye there, so the face never looks as if
+        // one is missing.
+        let ahead: Double = view.lateral >= 0 ? 1 : -1
+        let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + ahead * muzzle.radius * profile
+        // How far the front of the face reaches from the head's centre: the head's side or the muzzle.
+        let faceFront = max(hrx, abs(muzzleFront - center.x))
+        var near = placed.max { $0.facing < $1.facing }!
+        let forward = center.x + ahead * (faceFront - 3.5)
+        near.x += ahead * profile * max(0, ahead * (forward - near.x))
         let eyes = placed.compactMap { eye -> (side: Double, x: Double, facing: Double)? in
-            guard eye.side != near.side else { return eye }
-            guard eye.facing > 0.3 else { return nil }
-            // Keep a gap between the eyes, but stay inside the head; once there is no room it is hidden.
-            let away: Double = eye.x >= near.x ? 1 : -1
-            let x = max(center.x - (hrx - 2), min(center.x + hrx - 2, near.x + away * max(abs(eye.x - near.x), 4.5)))
-            return abs(x - near.x) >= 3.5 ? (eye.side, x, eye.facing) : nil
+            guard eye.side != near.side else { return near }
+            let limit = center.x + ahead * (faceFront - 2.5)
+            let x = ahead > 0 ? min(limit, max(eye.x, near.x + 4.5)) : max(limit, min(eye.x, near.x - 4.5))
+            return ahead * (limit - near.x) >= 4 ? (eye.side, x, eye.facing) : nil
         }
         guard view.frontal > -0.25, let first = eyes.min(by: { $0.x < $1.x }), let last = eyes.max(by: { $0.x < $1.x }) else { return }
         // The cream mask wraps around the eyes. Turned away from the front it reaches on to the front
         // of the head, clipped to the head's outline, so no yellow shows ahead of the face.
         var left = first.x - 3.2, right = last.x + 3.2
-        let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + (view.lateral > 0 ? 1 : -1) * muzzle.radius * profile
         let toFront = min(1, max(0, (abs(view.lateral) - 0.2) / 0.3))
         if view.lateral > 0 { right += toFront * max(0, center.x + hrx + 5 - right) }
         else { left -= toFront * max(0, left - (center.x - hrx - 5)) }
@@ -374,7 +364,7 @@ final class Sunny: ToonPet {
             sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
         } else {
             // The bill's base sits on the muzzle and its tip sticks out past it.
-            let beakX = muzzleFront + (view.lateral > 0 ? 1 : -1) * 0.2
+            let beakX = muzzleFront + (view.lateral > 0 ? 1 : -1) * 1.2
             sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX, top: top, mirror: view.lateral < 0)
         }
     }
