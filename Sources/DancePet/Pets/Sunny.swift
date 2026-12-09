@@ -40,6 +40,7 @@ final class Sunny: ToonPet {
     private static let beakSide = ["kkkkk.", "oooook", "ppppk.", "kkkk.."]
     private static let beakSideOpen = ["kkkkk.", "oooook", "kkkkk.", "rrk...", "ppk...", "kk...."]
     private static let eyeOpen = [".kk.", "kwkk", "kkkk", "kkwk", ".kk."]
+    private static let eyeTurned = [".k.", "kwk", "kkk", "kkk", ".k."]   // the far eye, foreshortened
     private static let eyeBlink = ["kkkk"]
     private static let eyeAsleep = ["k..k", ".kk."]
     private static let eyeSquint = ["k..", ".k.", "k.."]   // ">", mirrored for "<"
@@ -293,26 +294,44 @@ final class Sunny: ToonPet {
 
     private func face(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, profile: Double,
                       dance d: DanceState) {
-        guard view.frontal > -0.25 else { return }
         let hrx = headWidth(view)
-        // Each eye sits a little around the head, so in profile only the near one shows. Clamp so an
-        // eye never reaches the head's outline.
-        let eyes: [(side: Double, x: Double)] = [-1.0, 1.0].compactMap { side in
+        // Each eye sits a little around the head. Clamp so an eye never reaches the head's outline.
+        let placed: [(side: Double, x: Double, facing: Double)] = [-1.0, 1.0].map { side in
             let angle = view.yaw + side * 0.6
-            guard cos(angle) > 0.4 else { return nil }
-            return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)))
+            return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)), cos(angle))
         }
-        guard let first = eyes.first, let last = eyes.last else { return }
-        // The cream mask wraps just around the eyes, reaching forward onto the muzzle in profile.
+        // As Sunny turns, the far eye narrows, then hides before it crowds the near one, so in
+        // profile only the near eye shows.
+        let near = placed.max { $0.facing < $1.facing }!
+        let eyes = placed.compactMap { eye -> (side: Double, x: Double, facing: Double)? in
+            guard eye.side != near.side else { return eye }
+            guard eye.facing > 0.3 else { return nil }
+            // Keep a gap between the eyes, but stay inside the head; once there is no room it is hidden.
+            let away: Double = eye.x >= near.x ? 1 : -1
+            let x = max(center.x - (hrx - 2), min(center.x + hrx - 2, near.x + away * max(abs(eye.x - near.x), 4.5)))
+            return abs(x - near.x) >= 3.5 ? (eye.side, x, eye.facing) : nil
+        }
+        guard view.frontal > -0.25, let first = eyes.min(by: { $0.x < $1.x }), let last = eyes.max(by: { $0.x < $1.x }) else { return }
+        // The cream mask wraps around the eyes. Turned away from the front it reaches on to the front
+        // of the head, clipped to the head's outline, so no yellow shows ahead of the face.
         var left = first.x - 3.2, right = last.x + 3.2
         let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + (view.lateral > 0 ? 1 : -1) * muzzle.radius * profile
-        if profile > 0 {
-            if view.lateral > 0 { right = max(right, muzzleFront - 0.5) } else { left = min(left, muzzleFront + 0.5) }
+        let toFront = min(1, max(0, (abs(view.lateral) - 0.2) / 0.3))
+        if view.lateral > 0 { right += toFront * max(0, center.x + hrx + 5 - right) }
+        else { left -= toFront * max(0, left - (center.x - hrx - 5)) }
+        let maskCenter = (x: (left + right) / 2, y: center.y - 0.6), mrx = (right - left) / 2, mry = head.ry * 0.78
+        let headFill = [Self.color("y") | 0xFF00_0000, Self.color("d") | 0xFF00_0000]
+        for yy in Int((maskCenter.y - mry).rounded(.down))...Int((maskCenter.y + mry).rounded(.up)) {
+            for xx in Int((maskCenter.x - mrx).rounded(.down))...Int((maskCenter.x + mrx).rounded(.up)) {
+                let dx = (Double(xx) + 0.5 - maskCenter.x) / mrx, dy = (Double(yy) + 0.5 - maskCenter.y) / mry
+                guard dx * dx + dy * dy <= 1, xx >= 0, xx < PixelCanvas.w, yy >= 0, yy < PixelCanvas.h,
+                      headFill.contains(cv.px[yy * PixelCanvas.w + xx]) else { continue }
+                cv.set(xx, yy, Self.color("c"))
+            }
         }
-        ellipse(&cv, ((left + right) / 2, center.y - 0.6), (right - left) / 2, head.ry * 0.72, Self.color("c"))
 
         let glow = d.audio.bass * d.awake
-        for (side, x) in eyes {
+        for (side, x, facing) in eyes {
             if view.frontal > 0.3 {
                 let cheek = center.x + sin(view.yaw + side * 1.0) * hrx * 0.82
                 cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 1).rounded(.down)),
@@ -327,7 +346,7 @@ final class Sunny: ToonPet {
             } else if d.time.truncatingRemainder(dividingBy: 3.9) < 0.12 {
                 rows = Self.eyeBlink
             } else {
-                rows = Self.eyeOpen
+                rows = facing < 0.75 && side != near.side ? Self.eyeTurned : Self.eyeOpen
             }
             sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 2 + Double(rows.count / 2), mirror: mirror)
         }
