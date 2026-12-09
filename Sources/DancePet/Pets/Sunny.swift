@@ -4,7 +4,7 @@ import Cocoa
 import Foundation
 #endif
 
-/// A yellow penguin in a knit beanie, drawn as pixel art on a 40 × 50 grid. Its pom-pom bounces with the hi-hats
+/// A yellow penguin in a propeller cap, drawn as pixel art on a 40 × 50 grid. The propeller spins with the music
 /// and its beak opens to sing along.
 final class Sunny: ToonPet {
     override class var id: String { "sunny" }
@@ -16,8 +16,8 @@ final class Sunny: ToonPet {
         CharacterRig(limbs: [
             RigLimb(.foot, 91, 46, 87, 10, 19, 19, bend: -1, side: -1),
             RigLimb(.foot, 109, 46, 113, 10, 19, 19, bend: 1, side: 1),
-            RigLimb(.hand, 68, 104, 50, 68, 21, 21, bend: 1, side: -1),
-            RigLimb(.hand, 132, 104, 150, 68, 21, 21, bend: -1, side: 1),
+            RigLimb(.hand, 70, 96, 50, 58, 22, 22, bend: 1, side: -1),
+            RigLimb(.hand, 130, 96, 150, 58, 22, 22, bend: -1, side: 1),
         ])
     }
 
@@ -29,11 +29,11 @@ final class Sunny: ToonPet {
     private static func color(_ c: Character) -> UInt32 { colors[c]! }
 
     // Sizes in grid cells (5 points each).
-    private let chest = (rx: 6.8, ry: 7.5), waist = (rx: 7.3, ry: 6.0), pelvis = (rx: 7.6, ry: 7.0), head = (rx: 8.2, ry: 7.6)
+    private let chest = (rx: 6.8, ry: 7.5), waist = (rx: 7.3, ry: 6.0), pelvis = (rx: 7.6, ry: 7.0), head = (rx: 8.8, ry: 6.6)
 
     // Sprites, rows top to bottom. Side views face right and are mirrored to face left.
-    private static let footFront = [".kkkkk.", "kooooook", "kkkkkkk"]
-    private static let footSide = ["kkkkk...", "kooooook", "kkkkkkkk"]
+    private static let footFront = [".kkkkkkk.", "koooooook", "kpppppppk", ".kkkkkkk."]
+    private static let footSide = ["kkkkkkk..", "kooooookk", "kpppppppk", ".kkkkkkk."]
     // A wide, flat bill: upper half orange, lower half a darker orange.
     private static let beakFront = [".kkkkk.", "koooook", "kpppppk", ".kkkkk."]
     private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
@@ -89,7 +89,10 @@ final class Sunny: ToonPet {
         // Chest and hips are separate shapes that follow the rig, so Sunny can twist, lean and bend.
         let hipCenter = cell(CGPoint(x: 100, y: 62).applying(pose.torso))
         let chestCenter = cell(CGPoint(x: 100, y: 108).applying(pose.chest))
-        let headCenter = cell(CGPoint(x: 100, y: 144).applying(pose.chest))
+        // A little bob of the head and flap of the flippers on every beat.
+        let impact = exp(-d.sinceBeat * 7) * d.awake * min(1, d.beatStrength)
+        var headCenter = cell(CGPoint(x: 100, y: 140).applying(pose.chest))
+        headCenter.y -= 0.8 * impact
         // Penguins are nearly as deep as they are wide, so the body barely narrows when it turns.
         func width(_ bearing: BodyBearing) -> Double { max(0.8, abs(bearing.frontal) + 0.35 * abs(bearing.lateral)) }
         // A middle section between chest and hips keeps the body one smooth shape however it bends.
@@ -109,7 +112,9 @@ final class Sunny: ToonPet {
         let sideways = abs(ribs.lateral) > 0.35
         func behind(_ arm: LimbPose) -> Bool { sideways && arm.limb.side != ribs.nearSide }
         func flipper(_ arm: LimbPose, far: Bool) {
-            let a = cell(arm.start), j = cell(arm.joint), t = cell(arm.tip)
+            let a = cell(arm.start)
+            var j = cell(arm.joint), t = cell(arm.tip)
+            j.x += arm.limb.side * 0.6 * impact; t.x += arm.limb.side * 1.6 * impact; t.y += 1.2 * impact
             let mid = (x: (a.x + j.x) / 2, y: (a.y + j.y) / 2)
             // Broad at the shoulder, tapering to a rounded tip.
             stroke(&cv, a, mid, 3.4, 3.2, k); stroke(&cv, mid, j, 3.2, 2.8, k); stroke(&cv, j, t, 2.8, 1.9, k)
@@ -156,16 +161,16 @@ final class Sunny: ToonPet {
 
         for arm in flippers where !behind(arm) { flipper(arm, far: false) }
         fill(parts.suffix(1))
-        beanie(&cv, headCenter, view: view, dance: d)
+        propellerCap(&cv, headCenter, view: view, dance: d)
         var faceCanvas = PixelCanvas()
         face(&faceCanvas, headCenter, view: view, dance: d)
 
         for leg in legs {
             let tip = cell(leg.tip)
             if hips.aspect == 0 || hips.aspect == 4 {
-                sprite(&cv, Self.footFront, centerX: tip.x + leg.limb.side * 0.5, top: tip.y + 1)
+                sprite(&cv, Self.footFront, centerX: tip.x + leg.limb.side * 0.8, top: tip.y + 2)
             } else {
-                sprite(&cv, Self.footSide, centerX: tip.x + (hips.lateral > 0 ? 1 : -1), top: tip.y + 1, mirror: hips.lateral < 0)
+                sprite(&cv, Self.footSide, centerX: tip.x + (hips.lateral > 0 ? 1.5 : -1.5), top: tip.y + 2, mirror: hips.lateral < 0)
             }
         }
         cv.render(in: g)
@@ -182,22 +187,53 @@ final class Sunny: ToonPet {
         g.restoreGState()
     }
 
-    /// A knit beanie with a turned-up cuff and a pom-pom that bounces with the hi-hats.
-    private func beanie(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
-        let k = Self.color("k"), knit: UInt32 = 0x3d8fe0, knitShade: UInt32 = 0x2b6cb8, cuff: UInt32 = 0x7cc0f5
-        let base = center.y + 5.2, low = Int(base.rounded(.down))
-        let dome = (x: center.x + view.lateral * 0.5, y: base)
-        let bounce = d.audio.treble * d.awake
-        let pom = (x: dome.x - view.lateral * 1.2 + 0.4 * sin(d.time * 3), y: base + 8.6 + 0.8 * bounce)
-        ellipse(&cv, pom, 2.6, 2.4, k)
-        ellipse(&cv, pom, 1.7, 1.5, 0xffffff)
-        cv.ellipse(cx: dome.x, cy: dome.y, rx: head.rx + 1.4, ry: 8.0, rows: low...(low + 10), k)
-        cv.ellipse(cx: dome.x, cy: dome.y, rx: head.rx + 0.4, ry: 7.0, rows: (low + 1)...(low + 10), knitShade)
-        cv.ellipse(cx: dome.x - 0.7, cy: dome.y, rx: head.rx - 0.3, ry: 6.5, rows: (low + 1)...(low + 10), knit)
-        cv.ellipse(cx: dome.x, cy: dome.y, rx: head.rx + 0.4, ry: 7.0, rows: (low + 1)...(low + 2), cuff)
-        // A row of ribbing on the cuff.
-        let left = Int((dome.x - head.rx).rounded(.down)), right = Int((dome.x + head.rx).rounded(.down))
-        for x in stride(from: left + 1, through: right - 1, by: 2) { cv.set(x, low + 2, knitShade) }
+    /// A cap of red and blue panels with a short brim, topped by a propeller that spins faster when
+    /// the music is loud.
+    private func propellerCap(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
+        let k = Self.color("k"), red: UInt32 = 0xe8424f, blue: UInt32 = 0x3d8fe0, brim: UInt32 = 0x2b6cb8
+        // The cap's lowest row sits just above the eyes.
+        let low = Int((center.y + 2).rounded(.down)) + 3
+        let cx = center.x + view.lateral * 0.6, rx = head.rx - 0.8, ry = 5.6
+        let base = low + 1
+        cv.ellipse(cx: cx, cy: Double(base), rx: rx + 1, ry: ry + 1, rows: low...(base + 7), k)
+        // Panels: alternate red and blue, sliding round as Sunny turns.
+        for row in (base + 1)...(base + 6) {
+            let dy = (Double(row) + 0.5 - Double(base)) / ry
+            guard abs(dy) < 1 else { continue }
+            let half = rx * (1 - dy * dy).squareRoot()
+            for x in Int((cx - half).rounded(.down))...Int((cx + half).rounded(.up)) {
+                let dx = (Double(x) + 0.5 - cx) / rx
+                guard dx * dx + dy * dy <= 1 else { continue }
+                let around = asin(max(-1, min(1, dx))) + view.yaw
+                let panel = Int(((around / 0.8) + 0.5).rounded(.down))
+                cv.set(x, row, panel % 2 == 0 ? red : blue)
+            }
+        }
+        // The brim sticks out toward the way Sunny faces.
+        if view.frontal > -0.3 {
+            let reach = 2 + 3 * abs(view.lateral)
+            let front = cx + view.lateral * (rx + reach - 2)
+            let left = Int((min(front - 3, cx - rx * view.frontal)).rounded(.down))
+            let right = Int((max(front + 3, cx + rx * view.frontal)).rounded(.down))
+            cv.hline(left - 1, right + 1, low, k)
+            cv.hline(left, right, low + 1, brim)
+            cv.hline(left - 1, right + 1, low + 2, k)
+        }
+        // Stem and spinning propeller. A blade seen edge-on is short; seen flat it is long.
+        let top = base + Int(ry.rounded()) + 1
+        let stemX = Int(cx.rounded(.down))
+        cv.set(stemX, top, k); cv.set(stemX, top + 1, k)
+        let speed = 5 + 14 * d.audio.level * d.awake
+        let spin = d.time * speed
+        let reach = Int((4.5 * abs(cos(spin))).rounded())
+        let (leftColor, rightColor) = cos(spin) > 0 ? (red, blue) : (blue, red)
+        if reach > 0 {
+            cv.hline(stemX - reach - 1, stemX + reach + 1, top + 2, k)
+            cv.hline(stemX - reach, stemX - 1, top + 2, leftColor)
+            cv.hline(stemX + 1, stemX + reach, top + 2, rightColor)
+        }
+        cv.set(stemX, top + 2, k)
+        cv.set(stemX, top + 3, k)
     }
 
     private func face(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
