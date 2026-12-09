@@ -4,7 +4,7 @@ import Cocoa
 import Foundation
 #endif
 
-/// Shared base for round, outlined cartoon skins on the character rig, such as Sunny.
+/// Shared base for skins on the character rig, such as Sunny: pixel rendering, music particles and shape helpers.
 /// A subclass sets its rig and draws one frame in `paint`; setting `pixelSize` to a whole number
 /// of points draws the same art as chunky pixel art, so every skin gets a pixel twin for free.
 class ToonPet: RiggedPet {

@@ -4,231 +4,203 @@ import Cocoa
 import Foundation
 #endif
 
-/// A round yellow penguin. Its head tuft bounces with the hi-hats, cheeks glow with the bass and the
-/// beak opens to sing along.
-class Sunny: ToonPet {
+/// A chubby yellow penguin drawn as pixel art on a 40 × 50 grid. Its tuft springs up with the hi-hats
+/// and its beak opens to sing along.
+final class Sunny: ToonPet {
     override class var id: String { "sunny" }
     override class var displayName: String { "Sunny" }
-    override class var ink: UInt32 { 0x6b4310 }
-    override class var heart: UInt32 { 0xff7a3d }
+    override class var pixelSize: CGFloat { 5 }
+    override class var ink: UInt32 { 0x4a2a0c }
+    override class var heart: UInt32 { 0xff6f61 }
     override class var rig: CharacterRig {
         CharacterRig(limbs: [
-            RigLimb(.foot, 91, 40, 87, 10, 16, 16, bend: -1, side: -1),
-            RigLimb(.foot, 109, 40, 113, 10, 16, 16, bend: 1, side: 1),
-            RigLimb(.hand, 65, 102, 57, 66, 19, 19, bend: 1, side: -1),
-            RigLimb(.hand, 135, 102, 143, 66, 19, 19, bend: -1, side: 1),
+            RigLimb(.foot, 92, 36, 88, 10, 14, 14, bend: -1, side: -1),
+            RigLimb(.foot, 108, 36, 112, 10, 14, 14, bend: 1, side: 1),
+            RigLimb(.hand, 66, 100, 54, 66, 19, 19, bend: 1, side: -1),
+            RigLimb(.hand, 134, 100, 146, 66, 19, 19, bend: -1, side: 1),
         ])
     }
 
-    let feathers = NSColor(hex: 0xffc229), back = NSColor(hex: 0xec9e17)
-    let cream = NSColor(hex: 0xfff4d2), orange = NSColor(hex: 0xff8c2a)
-    let outline = NSColor(hex: 0x6b4310), eye = NSColor(hex: 0x2b1d0c)
-    let blush: UInt32 = 0xff8f66
+    // k outline, y feathers, d feather shade, c cream, o beak and feet, r inside the beak, w eye shine.
+    private static let colors: [Character: UInt32] = [
+        "k": 0x4a2a0c, "y": 0xffc629, "d": 0xe8961a, "c": 0xfff3d0,
+        "o": 0xff8a24, "r": 0x8c2f1c, "w": 0xffffff,
+    ]
+    private static func color(_ c: Character) -> UInt32 { colors[c]! }
 
-    /// Sizes in canvas points. The neck and body centre are rest-pose points on the chest; the head is
-    /// measured from the neck.
-    struct Build {
-        var neck = CGPoint(x: 100, y: 124)
-        var head = (rise: 22.0, rx: 33.0, ry: 29.0)
-        var body = (center: CGPoint(x: 100, y: 80), rx: 41.0, ry: 52.0)
-        /// How narrow the body may get when it turns sideways, as a fraction of its front width.
-        var profileWidth = 0.75
-        var flipper = 13.0, leg = 8.0
-        var foot = (rx: 13.0, ry: 5.5)
+    // Sizes in grid cells (5 points each).
+    private let body = (rx: 9.5, ry: 10.0), head = (rx: 8.0, ry: 7.0)
+
+    // Sprites, rows top to bottom. Side views face right and are mirrored to face left.
+    private static let footFront = [".kkkkk.", "kooooook", "kkkkkkk"]
+    private static let footSide = ["kkkkk...", "kooooook", "kkkkkkkk"]
+    private static let beakFront = [".kkk.", "koook", ".kok.", "..k.."]
+    private static let beakFrontOpen = [".kkk.", "koook", "krrrk", "koook", ".kkk."]
+    private static let beakSide = ["kkk..", "ooook", "kkkk."]
+    private static let beakSideOpen = ["kkk..", "ooook", "rrkk.", "oook.", "kkk.."]
+    private static let eyeOpen = [".kk.", "kwkk", "kkkk", ".kk."]
+    private static let eyeBlink = ["kkkk"]
+    private static let eyeAsleep = ["k..k", ".kk."]
+    private static let eyeSquint = ["k..", ".k.", "k.."]   // ">", mirrored for "<"
+
+    private func cell(_ p: CGPoint) -> (x: Double, y: Double) { (Double(p.x) / 5, Double(p.y) / 5) }
+
+    private func ellipse(_ cv: inout PixelCanvas, _ c: (x: Double, y: Double), _ rx: Double, _ ry: Double, _ color: UInt32) {
+        guard rx > 0.3, ry > 0.3 else { return }
+        cv.ellipse(cx: c.x, cy: c.y, rx: rx, ry: ry, rows: Int((c.y - ry).rounded(.down))...Int((c.y + ry).rounded(.up)), color)
     }
-    class var build: Build { Build() }
-    private var b: Build { Self.build }
+
+    /// A line of discs whose radius goes from `r0` to `r1`, in grid cells.
+    private func stroke(_ cv: inout PixelCanvas, _ a: (x: Double, y: Double), _ b: (x: Double, y: Double),
+                        _ r0: Double, _ r1: Double, _ color: UInt32) {
+        let steps = max(1, Int((hypot(b.x - a.x, b.y - a.y) * 2).rounded(.up)))
+        for i in 0...steps {
+            let t = Double(i) / Double(steps)
+            let x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, r = r0 + (r1 - r0) * t
+            cv.set(Int(x.rounded(.down)), Int(y.rounded(.down)), color)
+            for yy in Int((y - r).rounded(.down))...Int((y + r).rounded(.up)) {
+                for xx in Int((x - r).rounded(.down))...Int((x + r).rounded(.up)) {
+                    let dx = Double(xx) + 0.5 - x, dy = Double(yy) + 0.5 - y
+                    if dx * dx + dy * dy <= r * r { cv.set(xx, yy, color) }
+                }
+            }
+        }
+    }
+
+    private func sprite(_ cv: inout PixelCanvas, _ rows: [String], centerX: Double, top: Double, mirror: Bool = false) {
+        let half = (rows.map(\.count).max() ?? 0) / 2
+        let x = Int(centerX.rounded(.down))
+        cv.sprite(rows, x: mirror ? x + half : x - half, top: Int(top.rounded(.down)), mirror: mirror, palette: Self.colors)
+    }
 
     override func paint(_ g: CGContext, pose: RigPose, dance d: DanceState) {
-        let hips = pose.body.hips, ribs = pose.body.ribs
-        let tailInFront = hips.frontal < -0.2
-        if !tailInFront { tail(g, pose: pose) }
+        // Sunny is rounder than the rig expects, so lying down would sink half of it below the floor.
+        let prone = d.motion?.floorwork.worm ?? 0
+        if prone > 0 {
+            g.concatenate(pose.stage.inverted())
+            g.translateBy(x: 0, y: 34 * prone)
+            g.concatenate(pose.stage)
+        }
+        var cv = PixelCanvas()
+        let ribs = pose.body.ribs, hips = pose.body.hips, view = pose.body.head
+        let k = Self.color("k"), y = Self.color("y"), shade = Self.color("d"), cream = Self.color("c"), orange = Self.color("o")
 
-        let feet = pose.limbs.filter { $0.limb.role == .foot }
-        for leg in feet.sorted(by: { $0.limb.side * hips.nearSide < $1.limb.side * hips.nearSide }) {
-            tube(g, leg, width: b.leg, fill: orange, outline: outline)
-            // Toes point the way the hips face.
-            let toe = leg.limb.side * 3 * hips.frontal + 8 * hips.lateral
-            oval(g, CGPoint(x: leg.tip.x + toe, y: leg.tip.y), b.foot.rx, b.foot.ry, fill: orange, outline: outline)
+        let bodyCenter = cell(CGPoint(x: 100, y: 64).applying(pose.torso))
+        let headCenter = cell(CGPoint(x: 100, y: 134).applying(pose.chest))
+        // Penguins are nearly as deep as they are wide, so the body barely narrows when it turns.
+        let width = max(0.82, abs(ribs.frontal) + 0.35 * abs(ribs.lateral))
+
+        // Legs are short and mostly hidden by the belly.
+        let legs = pose.limbs.filter { $0.limb.role == .foot }
+        for leg in legs {
+            stroke(&cv, cell(leg.start), cell(leg.tip), 1.4, 1.4, k)
+            stroke(&cv, cell(leg.start), cell(leg.tip), 0.6, 0.6, orange)
         }
 
         let flippers = pose.limbs.filter { $0.limb.role == .hand }
-        for arm in flippers where arm.limb.side != ribs.nearSide && !raised(arm) { flipper(g, arm) }
-        tuft(g, pose: pose, dance: d)
+        // Flippers rest against the sides, behind the body, and come forward for claps and points.
+        let inFront = (d.motion?.clapReach ?? 0) > 0.1 || [.sprinkler, .daBlocBoy, .lighterSway].contains(d.move)
+        func flipper(_ arm: LimbPose, far: Bool) {
+            let a = cell(arm.start), j = cell(arm.joint), t = cell(arm.tip)
+            let mid = (x: (a.x + j.x) / 2, y: (a.y + j.y) / 2)
+            stroke(&cv, a, mid, 2.4, 2.2, k); stroke(&cv, mid, j, 2.2, 2.0, k); stroke(&cv, j, t, 2.0, 1.5, k)
+            let fill = far ? shade : y
+            stroke(&cv, a, mid, 1.5, 1.3, fill); stroke(&cv, mid, j, 1.3, 1.1, fill); stroke(&cv, j, t, 1.1, 0.6, fill)
+        }
+        for arm in flippers where !inFront || arm.limb.side != ribs.nearSide {
+            flipper(arm, far: abs(ribs.lateral) > 0.35 && arm.limb.side != ribs.nearSide)
+        }
 
-        // Head and body share one outline: both outlines go down first, then both fills cover the seam.
-        func body(outlined: Bool) {
-            onChest(g, pose, b.body.center) { chestX, sy in
-                let sx = max(chestX, b.profileWidth)
-                oval(g, .zero, b.body.rx * sx, b.body.ry * sy, fill: feathers, outline: outlined ? outline : nil)
-                guard !outlined, ribs.frontal > -0.2 else { return }
-                oval(g, CGPoint(x: ribs.lateral * b.body.rx * 0.32 * sx, y: -b.body.ry * 0.08 * sy),
-                     b.body.rx * 0.7 * sx * max(0.45, ribs.frontal), b.body.ry * 0.8 * sy, fill: cream)
+        // The tail pokes out behind when Sunny turns away.
+        let away = hips.lateral > 0.25 ? -1.0 : (hips.lateral < -0.25 ? 1.0 : 0.0)
+        func tail() {
+            let root = cell(CGPoint(x: 100 + 34 * away, y: 30).applying(pose.torso))
+            let tip = cell(CGPoint(x: 100 + 50 * away, y: 22).applying(pose.torso))
+            stroke(&cv, root, tip, 2.0, 1.3, k)
+            stroke(&cv, root, tip, 1.1, 0.4, shade)
+        }
+        if hips.frontal > -0.3 { tail() }
+
+        // Tuft: three feathers behind the top of the head.
+        let bounce = d.audio.treble * d.awake - 0.5 * (1 - d.awake)
+        let crown = (x: headCenter.x + view.lateral * 1.5, y: headCenter.y + head.ry - 1.5)
+        for (i, lean) in [-1.0, 0.0, 1.0].enumerated() {
+            let sway = 0.6 * sin(d.time * 4 + Double(i) * 2)
+            let height = (i == 1 ? 4.0 : 3.0) + 1.5 * bounce
+            let base = (x: crown.x + lean * 0.6, y: crown.y)
+            let tip = (x: crown.x + lean * (1.6 - 0.5 * bounce) + sway, y: crown.y + height)
+            stroke(&cv, base, tip, 1.5, 1.4, k)
+            stroke(&cv, base, tip, 0.5, 0.5, y)
+        }
+
+        // Head and body share one outline, then each is shaded on its lower right.
+        ellipse(&cv, bodyCenter, body.rx * width + 1, body.ry + 1, k)
+        ellipse(&cv, headCenter, head.rx + 1, head.ry + 1, k)
+        ellipse(&cv, bodyCenter, body.rx * width, body.ry, shade)
+        ellipse(&cv, headCenter, head.rx, head.ry, shade)
+        ellipse(&cv, (bodyCenter.x - 0.9, bodyCenter.y + 0.7), body.rx * width - 0.9, body.ry - 0.7, y)
+        ellipse(&cv, (headCenter.x - 0.8, headCenter.y + 0.6), head.rx - 0.8, head.ry - 0.6, y)
+
+        if ribs.frontal > -0.15 {
+            let belly = (x: bodyCenter.x + ribs.lateral * body.rx * 0.42, y: bodyCenter.y - 1.2)
+            ellipse(&cv, belly, body.rx * 0.7 * max(0.35, ribs.frontal), body.ry * 0.78, cream)
+        }
+        if hips.frontal <= -0.3 { tail() }
+
+        face(&cv, headCenter, view: view, dance: d)
+
+        for arm in flippers where inFront && arm.limb.side == ribs.nearSide { flipper(arm, far: false) }
+
+        for leg in legs {
+            let tip = cell(leg.tip)
+            if hips.aspect == 0 || hips.aspect == 4 {
+                sprite(&cv, Self.footFront, centerX: tip.x + leg.limb.side * 0.5, top: tip.y + 1)
+            } else {
+                sprite(&cv, Self.footSide, centerX: tip.x + (hips.lateral > 0 ? 1 : -1), top: tip.y + 1, mirror: hips.lateral < 0)
             }
         }
-        func head(outlined: Bool) {
-            enterHead(g, pose, neck: b.neck)
-            oval(g, CGPoint(x: 0, y: b.head.rise), b.head.rx, b.head.ry, fill: feathers, outline: outlined ? outline : nil)
-            g.restoreGState()
-        }
-        body(outlined: true)
-        head(outlined: true)
-        body(outlined: false)
-        head(outlined: false)
-        face(g, pose: pose, dance: d)
-        if tailInFront { tail(g, pose: pose) }
-
-        for arm in flippers where arm.limb.side == ribs.nearSide && !raised(arm) { flipper(g, arm) }
-        for arm in flippers where raised(arm) { flipper(g, arm) }
+        cv.render(in: g)
     }
 
-    /// A flat flipper: broad at the shoulder, narrowing to a rounded tip.
-    private func flipper(_ g: CGContext, _ arm: LimbPose) {
-        let w = b.flipper
-        tube(g, arm.start, arm.joint, arm.joint, width: w * 1.25, fill: back, outline: outline)
-        tube(g, arm.joint, arm.joint, arm.tip, width: w * 0.8, fill: back, outline: outline)
-        tube(g, arm.start, arm.joint, arm.joint, width: w * 1.25, fill: back, outline: back, border: 0)
-    }
+    private func face(_ cv: inout PixelCanvas, _ center: (x: Double, y: Double), view: BodyBearing, dance d: DanceState) {
+        guard view.frontal > -0.25 else { return }
+        let mask = (x: center.x + view.lateral * head.rx * 0.38, y: center.y - 0.6)
+        ellipse(&cv, mask, head.rx * 0.84 * max(0.45, view.frontal), head.ry * 0.72, Self.color("c"))
 
-    /// A short pointed tail at the bottom of the back, sticking out behind when Sunny turns.
-    private func tail(_ g: CGContext, pose: RigPose) {
-        let hips = pose.body.hips
-        let away: CGFloat = abs(hips.lateral) > 0.25 ? (hips.lateral > 0 ? -1 : 1) : 0
-        let root = CGPoint(x: 100 + 26 * away, y: 40).applying(pose.torso)
-        let tip = CGPoint(x: 100 + 48 * away, y: 30).applying(pose.torso)
-        let mid = CGPoint(x: (root.x + tip.x) / 2, y: (root.y + tip.y) / 2 + 2)
-        tube(g, root, mid, tip, width: 12, fill: back, outline: outline)
-    }
-
-    /// Three feathers on top of the head that spring up with the hi-hats.
-    private func tuft(_ g: CGContext, pose: RigPose, dance d: DanceState) {
-        let view = pose.body.head
-        enterHead(g, pose, neck: b.neck)
-        defer { g.restoreGState() }
-        let (rise, _, ry) = b.head
-        let bounce = 0.35 * d.audio.treble * d.awake - 0.3 * (1 - d.awake)
-        for (i, lean) in [-0.5, 0.0, 0.5].enumerated() {
-            let wobble = 0.08 * sin(d.time * 4 + Double(i) * 2)
-            let angle = lean * (1 - 0.4 * bounce) + wobble + view.lateral * 0.3
-            let length = (i == 1 ? 15.0 : 11.0) * (1 + 0.3 * bounce)
-            let start = CGPoint(x: lean * 8 + view.lateral * 6, y: rise + ry - 6)
-            let tip = CGPoint(x: start.x + length * sin(angle), y: start.y + length * cos(angle))
-            let mid = CGPoint(x: (start.x + tip.x) / 2 - 3 * cos(angle), y: (start.y + tip.y) / 2)
-            tube(g, start, mid, tip, width: 5, fill: back, outline: outline)
-        }
-    }
-
-    private func face(_ g: CGContext, pose: RigPose, dance d: DanceState) {
-        let view = pose.body.head
-        guard view.frontal > -0.2 else { return }
-        enterHead(g, pose, neck: b.neck)
-        defer { g.restoreGState() }
-        let (rise, rx, ry) = b.head
-
-        // A cream mask, one patch around each eye, that runs down into the belly.
-        let fx = view.lateral * rx * 0.3
-        let narrow = max(0.55, view.frontal)
+        let glow = d.audio.bass * d.awake
         for side in [-1.0, 1.0] {
-            oval(g, CGPoint(x: fx + side * rx * 0.3 * narrow, y: rise - 5), rx * 0.42 * narrow, ry * 0.62, fill: cream)
+            // Each eye sits a little around the head, so in profile only the near one shows.
+            let angle = view.yaw + side * 0.6
+            guard cos(angle) > 0.15 else { continue }
+            let x = center.x + sin(angle) * head.rx * 0.78
+            if view.frontal > 0.3 {
+                let cheek = center.x + sin(view.yaw + side * 1.0) * head.rx * 0.82
+                cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)), Int((center.y - 2.5).rounded(.down)),
+                         glow > 0.5 ? 0xff7f6e : 0xffa391)
+            }
+            let rows: [String]
+            var mirror = false
+            if d.isBooped {
+                rows = Self.eyeSquint; mirror = side > 0
+            } else if d.isAsleep {
+                rows = Self.eyeAsleep
+            } else if d.time.truncatingRemainder(dividingBy: 3.9) < 0.12 {
+                rows = Self.eyeBlink
+            } else {
+                rows = Self.eyeOpen
+            }
+            sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 2, mirror: mirror)
         }
-        oval(g, CGPoint(x: fx, y: rise - 16), rx * 0.5 * narrow, ry * 0.4, fill: cream)
-        let glow = 0.35 + 0.4 * d.audio.bass * d.awake
-        for side in [-1.0, 1.0] {
-            let spread = (1 - 0.2 * side * view.lateral) * narrow
-            oval(g, CGPoint(x: fx + side * rx * 0.62 * spread, y: rise - 11), 6, 4, fill: NSColor(hex: blush, alpha: glow))
-            eye(g, CGPoint(x: fx + side * rx * 0.33 * spread, y: rise + 1), side: side, dance: d)
-        }
-        beak(g, CGPoint(x: fx + view.lateral * 6, y: rise - 8), turned: view.lateral, dance: d)
-    }
 
-    func eye(_ g: CGContext, _ p: CGPoint, side: Double, dance d: DanceState) {
-        g.setStrokeColor(eye.cgColor)
-        g.setLineWidth(2.6)
-        g.setLineCap(.round)
-        g.setLineJoin(.round)
-        g.beginPath()
-        if d.isBooped {   // > <
-            g.addLines(between: [CGPoint(x: p.x + side * 4.5, y: p.y + 4.5), CGPoint(x: p.x - side * 3.5, y: p.y),
-                                 CGPoint(x: p.x + side * 4.5, y: p.y - 4.5)])
-            g.strokePath()
-        } else if d.isAsleep {   // closed and content
-            g.move(to: CGPoint(x: p.x - 5, y: p.y))
-            g.addQuadCurve(to: CGPoint(x: p.x + 5, y: p.y), control: CGPoint(x: p.x, y: p.y - 6))
-            g.strokePath()
-        } else if d.time.truncatingRemainder(dividingBy: 3.9) < 0.12 {   // blink
-            g.addLines(between: [CGPoint(x: p.x - 4.5, y: p.y), CGPoint(x: p.x + 4.5, y: p.y)])
-            g.strokePath()
+        guard view.frontal > -0.1 else { return }
+        let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
+        let beakX = center.x + view.lateral * head.rx * 0.85
+        let top = center.y - 1.5
+        if abs(view.lateral) < 0.55 {
+            sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
         } else {
-            oval(g, p, 5, 5.8, fill: eye)
-            oval(g, CGPoint(x: p.x - 1.6, y: p.y + 2.2), 1.8, 1.8, fill: .white)
-        }
-    }
-
-    /// A small orange beak that points sideways when Sunny turns and opens when it sings.
-    func beak(_ g: CGContext, _ p: CGPoint, turned lateral: Double, dance d: DanceState) {
-        let singing = d.audio.vocal * d.awake
-        let open = d.isBooped ? 5.0 : (singing > 0.45 ? 2 + 7 * (singing - 0.45) : 0)
-        let half = 7.5 * (1 - 0.35 * abs(lateral))
-        let point = CGPoint(x: p.x + lateral * 12, y: p.y - 6 + 3.5 * abs(lateral))
-        func triangle(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) {
-            g.beginPath()
-            g.move(to: a); g.addLine(to: b); g.addLine(to: c); g.closePath()
-            g.setFillColor(orange.cgColor)
-            g.setStrokeColor(outline.cgColor)
-            g.setLineWidth(line * 0.8)
-            g.setLineJoin(.round)
-            g.drawPath(using: .fillStroke)
-        }
-        if open > 0 {
-            oval(g, CGPoint(x: p.x + lateral * 4, y: p.y - 2 - open / 2), half * 0.8, open / 2 + 1.5, fill: eye)
-            triangle(CGPoint(x: p.x - half, y: p.y - open), CGPoint(x: p.x + half, y: p.y - open),
-                     CGPoint(x: point.x, y: point.y - open))
-        }
-        triangle(CGPoint(x: p.x - half, y: p.y + 2), CGPoint(x: p.x + half, y: p.y + 2), point)
-    }
-}
-
-/// Sunny as chunky pixel art. The face is placed pixel by pixel; scaled-down curves turn to mush.
-final class PixelSunny: Sunny {
-    override class var id: String { "pixel-sunny" }
-    override class var displayName: String { "Pixel Sunny" }
-    override class var pixelSize: CGFloat { 4 }
-    override class var build: Build {
-        var b = Build()
-        b.head = (rise: 22, rx: 34, ry: 30)
-        b.profileWidth = 0.8
-        b.flipper = 15; b.leg = 10
-        b.foot = (rx: 14, ry: 6)
-        return b
-    }
-
-    // (column, row) cells around each feature; rows count up.
-    private let open = [(-1, -1), (0, -1), (-1, 0), (0, 0), (-1, 1), (0, 1)]
-    private let shut = [(-1, 0), (0, 0), (1, 0)]
-    private let content = [(-2, 0), (-1, -1), (0, -1), (1, 0)]
-    private let squint = [(-1, 1), (0, 0), (-1, -1)]   // ">", mirrored on the right
-
-    override func eye(_ g: CGContext, _ p: CGPoint, side: Double, dance d: DanceState) {
-        if d.isBooped {
-            cells(g, p, squint.map { (side > 0 ? -$0.0 : $0.0, $0.1) }, color: eye)
-        } else if d.isAsleep {
-            cells(g, p, content, color: eye)
-        } else if d.time.truncatingRemainder(dividingBy: 3.9) < 0.12 {
-            cells(g, p, shut, color: eye)
-        } else {
-            cells(g, p, open, color: eye)
-            cells(g, p, [(-1, 1)], color: .white)
-        }
-    }
-
-    override func beak(_ g: CGContext, _ p: CGPoint, turned lateral: Double, dance d: DanceState) {
-        let singing = d.audio.vocal * d.awake
-        let gap = d.isBooped || singing > 0.7 ? 2 : (singing > 0.45 ? 1 : 0)
-        let lean = lateral > 0.5 ? 1 : (lateral < -0.5 ? -1 : 0)
-        cells(g, p, [(-1, 0), (0, 0), (1, 0), (lean, -1)], color: orange)
-        if gap > 0 {
-            cells(g, p, (1...gap).flatMap { r in [(-1, -1 - r), (0, -1 - r)] }, color: eye)
-            cells(g, p, [(-1, -2 - gap), (0, -2 - gap)], color: orange)
+            sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX + (view.lateral > 0 ? 1.5 : -0.5),
+                   top: top, mirror: view.lateral < 0)
         }
     }
 }

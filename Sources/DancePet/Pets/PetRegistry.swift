@@ -5,7 +5,6 @@ enum PetRegistry {
         Visor.self,
         Astronaut.self,
         Sunny.self,
-        PixelSunny.self,
     ]
 
     static func find(_ id: String) -> Pet.Type? {
