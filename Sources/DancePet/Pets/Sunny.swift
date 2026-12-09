@@ -39,10 +39,10 @@ final class Sunny: ToonPet {
     private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
     private static let beakSide = ["kkkkk.", "oooook", "ppppk.", "kkkk.."]
     private static let beakSideOpen = ["kkkkk.", "oooook", "kkkkk.", "rrk...", "ppk...", "kk...."]
-    private static let eyeOpen = [".kk.", "kwkk", "kkkk", "kkwk", ".kk."]
-    private static let eyeTurned = [".k.", "kwk", "kkk", "kkk", ".k."]   // the far eye, foreshortened
-    private static let eyeBlink = ["kkkk"]
-    private static let eyeAsleep = ["k..k", ".kk."]
+    // Tall, narrow eyes look the same from the front and turned, so the pair always matches.
+    private static let eyeOpen = [".k.", "kwk", "kkk", "kkk", ".k."]
+    private static let eyeBlink = ["kkk"]
+    private static let eyeAsleep = ["k.k", ".k."]
     private static let eyeSquint = ["k..", ".k.", "k.."]   // ">", mirrored for "<"
 
     /// The head's half-width in cells. A penguin's head is shallower front to back than it is wide,
@@ -331,7 +331,7 @@ final class Sunny: ToonPet {
         }
 
         let glow = d.audio.bass * d.awake
-        for (side, x, facing) in eyes {
+        for (side, x, _) in eyes {
             if view.frontal > 0.3 {
                 let cheek = center.x + sin(view.yaw + side * 1.0) * hrx * 0.82
                 cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 1).rounded(.down)),
@@ -346,7 +346,7 @@ final class Sunny: ToonPet {
             } else if d.time.truncatingRemainder(dividingBy: 3.9) < 0.12 {
                 rows = Self.eyeBlink
             } else {
-                rows = facing < 0.75 && side != near.side ? Self.eyeTurned : Self.eyeOpen
+                rows = Self.eyeOpen
             }
             sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 2 + Double(rows.count / 2), mirror: mirror)
         }
