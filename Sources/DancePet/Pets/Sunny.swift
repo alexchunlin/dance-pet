@@ -140,6 +140,23 @@ final class Sunny: ToonPet {
         }
 
         let legs = pose.limbs.filter { $0.limb.role == .foot }
+        // Feet go behind the body when Sunny faces away, and the far foot goes behind it in side views.
+        func footBehind(_ leg: LimbPose) -> Bool {
+            hips.frontal < -0.3 || (abs(hips.lateral) > 0.35 && leg.limb.side != hips.nearSide)
+        }
+        func foot(_ leg: LimbPose) {
+            let tip = place(leg.tip)
+            // The far foot is a shade darker, like the far flipper.
+            let far = abs(hips.lateral) > 0.35 && leg.limb.side != hips.nearSide
+            func tone(_ rows: [String]) -> [String] {
+                far ? rows.map { String($0.map { $0 == "o" ? "p" : $0 == "p" ? "r" : $0 }) } : rows
+            }
+            if hips.aspect == 0 || hips.aspect == 4 {
+                sprite(&cv, tone(Self.footFront), centerX: tip.x + leg.limb.side * 0.8, top: tip.y + 2)
+            } else {
+                sprite(&cv, tone(Self.footSide), centerX: tip.x + (hips.lateral > 0 ? 1.5 : -1.5), top: tip.y + 2, mirror: hips.lateral < 0)
+            }
+        }
         for leg in legs {
             let a = place(leg.start), j = place(leg.joint), t = place(leg.tip)
             stroke(&cv, a, j, 1.7, 1.6, k); stroke(&cv, j, t, 1.6, 1.5, k)
@@ -163,6 +180,7 @@ final class Sunny: ToonPet {
             let fill = far ? shade : y
             stroke(&cv, a, mid, 2.5, 2.3, fill); stroke(&cv, mid, j, 2.3, 1.9, fill); stroke(&cv, j, t, 1.9, 1.0, fill)
         }
+        for leg in legs where footBehind(leg) { foot(leg) }
         for arm in flippers where behind(arm) { flipper(arm, far: true) }
 
         // The tail points away from where the hips face, sliding smoothly round as Sunny turns.
@@ -203,14 +221,7 @@ final class Sunny: ToonPet {
         propellerCap(&cv, headCenter, view: view, dance: d)
         face(&cv, headCenter, view: view, profile: profile, dance: d)
 
-        for leg in legs {
-            let tip = place(leg.tip)
-            if hips.aspect == 0 || hips.aspect == 4 {
-                sprite(&cv, Self.footFront, centerX: tip.x + leg.limb.side * 0.8, top: tip.y + 2)
-            } else {
-                sprite(&cv, Self.footSide, centerX: tip.x + (hips.lateral > 0 ? 1.5 : -1.5), top: tip.y + 2, mirror: hips.lateral < 0)
-            }
-        }
+        for leg in legs where !footBehind(leg) { foot(leg) }
         cv.render(in: g)
     }
 
