@@ -175,10 +175,27 @@ final class Sunny: ToonPet {
             let edge = Double(PixelCanvas.w) - 3
             j.x = min(edge, max(3, j.x)); t.x = min(edge, max(3, t.x))
             let mid = (x: (a.x + j.x) / 2, y: (a.y + j.y) / 2)
+            let before = cv.px
             // Broad at the shoulder, tapering to a rounded tip.
             stroke(&cv, a, mid, 3.4, 3.2, k); stroke(&cv, mid, j, 3.2, 2.8, k); stroke(&cv, j, t, 2.8, 1.9, k)
             let fill = far ? shade : y
             stroke(&cv, a, mid, 2.5, 2.3, fill); stroke(&cv, mid, j, 2.3, 1.9, fill); stroke(&cv, j, t, 1.9, 1.0, fill)
+            // The flipper grows out of the body, so the rounded end of its outline at the shoulder is
+            // dropped wherever it lies over the body. The lines along its sides, and any outline past the
+            // body's edge, stay.
+            guard !far else { return }
+            let reach = 4.0, ink = k | 0xFF00_0000
+            let length = max(0.001, hypot(j.x - a.x, j.y - a.y))
+            let along = (x: (j.x - a.x) / length, y: (j.y - a.y) / length)
+            for yy in Int((a.y - reach).rounded(.down))...Int((a.y + reach).rounded(.up)) {
+                for xx in Int((a.x - reach).rounded(.down))...Int((a.x + reach).rounded(.up)) {
+                    guard xx >= 0, xx < PixelCanvas.w, yy >= 0, yy < PixelCanvas.h,
+                          hypot(Double(xx) + 0.5 - a.x, Double(yy) + 0.5 - a.y) <= reach,
+                          (Double(xx) + 0.5 - a.x) * along.x + (Double(yy) + 0.5 - a.y) * along.y < 0.5 else { continue }
+                    let i = yy * PixelCanvas.w + xx
+                    if cv.px[i] == ink, before[i] != 0, before[i] != ink { cv.set(xx, yy, fill) }
+                }
+            }
         }
         for leg in legs where footBehind(leg) { foot(leg) }
         for arm in flippers where behind(arm) { flipper(arm, far: true) }
