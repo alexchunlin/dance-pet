@@ -7,11 +7,6 @@ Dance Pet puts a character on your Mac or Linux desktop that dances to the music
 | <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
 | `chomper` | `visor` | `astronaut` |
 
-| Sunny |
-|:-:|
-| <img src="docs/pets/sunny.png" width="110" alt="Sunny, a yellow pixel-art penguin in a propeller cap"> |
-| `sunny` |
-
 ## Try it
 
 On a Mac, you need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`). On Linux, see [Run it on Linux](#run-it-on-linux) for the packages to install first. Then run the silent demo.
@@ -185,7 +180,6 @@ The snapshot command writes asleep, groove, beat, loud and booped poses. For a s
 - **Different proportions or anatomy.** The engine includes `.biped`, `.compact`, `.quadruped` and `.winged` skeletons. Pick the roles your skin draws, or define a `CharacterRig` with custom shoulder and hip sockets, rest tips, segment lengths, bend directions and sides. Limbs with the same gait side step together. Orbit Sprout defines its own proportions and draws pixel sleeves and boots around the solved joints. [Astronaut.swift](Sources/DancePet/Pets/Astronaut.swift)
 - **Directional art.** Use `pose.body.hips` for the lower body, `pose.body.ribs` for the chest and `pose.body.head` for the face. Each provides an `octant` for eight-direction art and `nearSide` for drawing order. [BodyMovement.swift](Sources/DancePet/Core/BodyMovement.swift)
 - **Music reactions.** Use `dance.audio.bass` for a pulse, `dance.audio.vocal` for mouth movement, and `dance.awake` to fade into an idle pose. `dance.time` is the animation clock. Implement `beat(_:)` or `booped(_:)` to spawn a particle once per event. [Pet.swift](Sources/DancePet/Core/Pet.swift)
-- **Pixel art with music particles.** Subclass `ToonPet`, give it a rig, set `pixelSize` and draw on a `PixelCanvas` in `paint`. `ToonPet` keeps the pixels crisp through floorwork and spawns notes on the beat, hearts when booped and z's when asleep. [ToonPet.swift](Sources/DancePet/Pets/ToonPet.swift) · [Sunny.swift](Sources/DancePet/Pets/Sunny.swift)
 - **Pixel or non-humanoid characters.** Draw using Core Graphics or build a 40 × 50 `PixelCanvas` and call `render(in:)`. A skin can also conform directly to `Pet` and implement `draw(in:dance:)`. Chomper uses that path for its potted body, solved stalk and leaf gestures. [Drawing helpers](Sources/DancePet/Core/Drawing.swift) · [Chomper.swift](Sources/DancePet/Pets/Chomper.swift)
 - **Persistent behavior.** Implement `makeRoutine()` to return a `PetRoutine`. The view advances its clock independently of the music, calls `relocated()` when the pet moves and draws the routine after the dance. Store any progress your character should remember. [Routine interface](Sources/DancePet/Core/PetRoutine.swift) · [Chomper’s garden](Sources/DancePet/Pets/PlantGarden.swift)
 
