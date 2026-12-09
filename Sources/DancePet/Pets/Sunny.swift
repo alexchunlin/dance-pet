@@ -330,19 +330,43 @@ final class Sunny: ToonPet {
         // How far the front of the face reaches from the head's centre: the head's side or the muzzle.
         let faceFront = max(hrx, abs(muzzleFront - center.x))
         var near = placed.max { $0.facing < $1.facing }!
-        let forward = center.x + ahead * (faceFront - 4)
+        let forward = center.x + ahead * (faceFront - 5)
         let shift = min(1, max(0, (abs(view.lateral) - 0.8) / 0.2))
         near.x += ahead * shift * max(0, ahead * (forward - near.x))
+        // Whether a pixel lies inside the head (with its muzzle in profile), not on its outline.
+        let headCenter = (x: center.x, y: center.y + 1)
+        func onHead(_ x: Int, _ y: Int) -> Bool {
+            let px = Double(x) + 0.5, py = Double(y) + 0.5
+            var shapes = [(headCenter, hrx, head.ry)]
+            if profile > 0, view.frontal > -0.2 {
+                shapes.append(((headCenter.x + view.lateral * hrx * muzzle.reach, headCenter.y - 2.8),
+                               muzzle.radius * profile, muzzle.radius * profile))
+            }
+            return shapes.contains { c, rx, ry in
+                let dx = (px - c.x) / rx, dy = (py - c.y) / ry
+                return dx * dx + dy * dy <= 1
+            }
+        }
         var eyes = [near]
-        if !sideView, var far = placed.first(where: { $0.side != near.side }) {
-            // The far eye stays inside the head; if that crowds it against the near eye, the near eye
-            // moves back to keep a gap between them.
-            let gap = 5.0, limit = center.x + ahead * (faceFront - 1.5)
-            far.x = ahead > 0 ? min(limit, max(far.x, near.x + gap)) : max(limit, min(far.x, near.x - gap))
-            if ahead * (far.x - near.x) < gap { eyes[0].x = far.x - ahead * gap }
+        // Turned side-on, the far eye sits at the front edge of the face and only the part on the head
+        // shows, peeking past it.
+        var peeking = false
+        if var far = placed.first(where: { $0.side != near.side }) {
+            if sideView {
+                far.x = center.x + ahead * (faceFront - 0.5)
+                peeking = true
+                if ahead * (far.x - eyes[0].x) < 5 { eyes[0].x = far.x - ahead * 5 }
+            } else {
+                // The far eye stays inside the head; if that crowds it against the near eye, the near
+                // eye moves back to keep a gap between them.
+                let gap = 6.0, limit = center.x + ahead * (faceFront - 1.5)
+                far.x = ahead > 0 ? min(limit, max(far.x, near.x + gap)) : max(limit, min(far.x, near.x - gap))
+                if ahead * (far.x - near.x) < gap { eyes[0].x = far.x - ahead * gap }
+            }
             eyes.append(far)
         }
-        guard view.frontal > -0.25, let first = eyes.min(by: { $0.x < $1.x }), let last = eyes.max(by: { $0.x < $1.x }) else { return }
+        let whole = peeking ? [eyes[0]] : eyes
+        guard view.frontal > -0.25, let first = whole.min(by: { $0.x < $1.x }), let last = whole.max(by: { $0.x < $1.x }) else { return }
         // The cream mask wraps around the eyes. Turned away from the front it reaches on to the front
         // of the head, clipped to the head's outline, so no yellow shows ahead of the face.
         var left = first.x - 3.2, right = last.x + 3.2
@@ -354,15 +378,17 @@ final class Sunny: ToonPet {
         for yy in Int((maskCenter.y - mry).rounded(.down))...Int((maskCenter.y + mry).rounded(.up)) {
             for xx in Int((maskCenter.x - mrx).rounded(.down))...Int((maskCenter.x + mrx).rounded(.up)) {
                 let dx = (Double(xx) + 0.5 - maskCenter.x) / mrx, dy = (Double(yy) + 0.5 - maskCenter.y) / mry
+                // Only on the head: a flipper raised beside it keeps its colour.
                 guard dx * dx + dy * dy <= 1, xx >= 0, xx < PixelCanvas.w, yy >= 0, yy < PixelCanvas.h,
-                      headFill.contains(cv.px[yy * PixelCanvas.w + xx]) else { continue }
+                      headFill.contains(cv.px[yy * PixelCanvas.w + xx]), onHead(xx, yy) else { continue }
                 cv.set(xx, yy, Self.color("c"))
             }
         }
 
         let glow = d.audio.bass * d.awake
-        for (side, x, _) in eyes {
-            if view.frontal > 0.3 {
+        for (index, (side, x, _)) in eyes.enumerated() {
+            let peek = peeking && index == 1
+            if view.frontal > 0.3, !peek {
                 let cheek = center.x + sin(view.yaw + side * 1.0) * hrx * 0.82
                 cv.hline(Int(cheek.rounded(.down)) - 1, Int(cheek.rounded(.down)) + 1, Int((center.y - 1).rounded(.down)),
                          glow > 0.5 ? 0xff7f6e : 0xffa391)
@@ -378,7 +404,19 @@ final class Sunny: ToonPet {
             } else {
                 rows = Self.eyeOpen
             }
-            sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 2 + Double(rows.count / 2), mirror: mirror)
+            let top = center.y + 2 + Double(rows.count / 2), centerX = x + (rows[0].count % 2 == 0 ? 0.5 : 0)
+            if peek {
+                let painted = cv
+                cv = PixelCanvas()
+                sprite(&cv, rows, centerX: centerX, top: top, mirror: mirror)
+                let eye = cv
+                cv = painted
+                for i in eye.px.indices where eye.px[i] != 0 && onHead(i % PixelCanvas.w, i / PixelCanvas.w) {
+                    cv.px[i] = eye.px[i]
+                }
+            } else {
+                sprite(&cv, rows, centerX: centerX, top: top, mirror: mirror)
+            }
         }
 
         guard view.frontal > -0.1 else { return }
