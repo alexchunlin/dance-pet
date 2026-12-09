@@ -172,7 +172,10 @@ final class Sunny: ToonPet {
         let flippers = pose.limbs.filter { $0.limb.role == .hand }
         // Flippers sit in front of the body, except the far one when Sunny is turned sideways.
         let sideways = abs(ribs.lateral) > 0.35
-        func behind(_ arm: LimbPose) -> Bool { sideways && arm.limb.side != ribs.nearSide }
+        // In Lighter Sway the flippers hold the lighter up in front of Sunny, so neither goes behind
+        // as it sways from side to side.
+        let holdsInFront = d.move == .lighterSway
+        func behind(_ arm: LimbPose) -> Bool { sideways && !holdsInFront && arm.limb.side != ribs.nearSide }
         func flipper(_ arm: LimbPose, far: Bool) {
             let a = place(arm.start)
             var j = place(arm.joint), t = place(arm.tip)
@@ -186,21 +189,18 @@ final class Sunny: ToonPet {
             stroke(&cv, a, mid, 3.4, 3.2, k); stroke(&cv, mid, j, 3.2, 2.8, k); stroke(&cv, j, t, 2.8, 1.9, k)
             let fill = far ? shade : y
             stroke(&cv, a, mid, 2.5, 2.3, fill); stroke(&cv, mid, j, 2.3, 1.9, fill); stroke(&cv, j, t, 1.9, 1.0, fill)
-            // The flipper grows out of the body, so the rounded end of its outline at the shoulder is
-            // dropped wherever it lies over the body. The lines along its sides, and any outline past the
-            // body's edge, stay.
+            // The flipper is part of Sunny, so where it lies over its feathers its outline is the
+            // darker yellow instead of the dark outline, and at the shoulder, where it grows out of the
+            // body, there is none. The dark outline stays wherever the flipper is against the background.
             guard !far else { return }
-            let reach = 4.0, ink = k | 0xFF00_0000
+            let ink = k | 0xFF00_0000
             let length = max(0.001, hypot(j.x - a.x, j.y - a.y))
             let along = (x: (j.x - a.x) / length, y: (j.y - a.y) / length)
-            for yy in Int((a.y - reach).rounded(.down))...Int((a.y + reach).rounded(.up)) {
-                for xx in Int((a.x - reach).rounded(.down))...Int((a.x + reach).rounded(.up)) {
-                    guard xx >= 0, xx < PixelCanvas.w, yy >= 0, yy < PixelCanvas.h,
-                          hypot(Double(xx) + 0.5 - a.x, Double(yy) + 0.5 - a.y) <= reach,
-                          (Double(xx) + 0.5 - a.x) * along.x + (Double(yy) + 0.5 - a.y) * along.y < 0.5 else { continue }
-                    let i = yy * PixelCanvas.w + xx
-                    if cv.px[i] == ink, before[i] != 0, before[i] != ink { cv.set(xx, yy, fill) }
-                }
+            let feathers = Set([y, shade, cream].map { $0 | 0xFF00_0000 })
+            for i in cv.px.indices where cv.px[i] == ink && feathers.contains(before[i]) {
+                let px = Double(i % PixelCanvas.w) + 0.5 - a.x, py = Double(i / PixelCanvas.w) + 0.5 - a.y
+                let atShoulder = hypot(px, py) <= 4 && px * along.x + py * along.y < 0.5
+                cv.px[i] = (atShoulder ? fill : shade) | 0xFF00_0000
             }
         }
         for leg in legs where footBehind(leg) { foot(leg) }
@@ -217,7 +217,6 @@ final class Sunny: ToonPet {
         if hips.frontal > -0.3 { tail() }
 
         // One outline goes round head and body together, then each shape is shaded on its lower right.
-        // The head is filled after the flippers so they pass under the face.
         for (c, rx, ry) in body { ellipse(&cv, c, rx + 1, ry + 1, tilt: tilt, k) }
         for (c, rx, ry) in headShapes { ellipse(&cv, c, rx + 1, ry + 1, k) }
         for (c, rx, ry) in body { ellipse(&cv, c, rx, ry, tilt: tilt, shade) }
@@ -238,30 +237,14 @@ final class Sunny: ToonPet {
         }
         if hips.frontal <= -0.3 { tail() }
 
-        for arm in flippers where !behind(arm) { flipper(arm, far: false) }
         for (c, rx, ry) in headShapes { ellipse(&cv, c, rx, ry, shade) }
         for (c, rx, ry) in headShapes { ellipse(&cv, (c.x - 0.8, c.y + 0.6), rx - 0.8, ry - 0.6, y) }
         propellerCap(&cv, headCenter, view: view, dance: d)
         // The face sits a pixel below the head's centre.
         face(&cv, (headCenter.x, headCenter.y - 1), view: view, profile: profile, dance: d)
-        // Flippers are drawn before the head, so one raised above it stays behind the whole head. One
-        // brought up to the face, with its tip no higher than the eyes (like holding a microphone in Vocal
-        // Sway), is in front of the body and so in front of the face too: it is drawn again over the head.
-        for arm in flippers where !behind(arm) && place(arm.tip).y <= headCenter.y + 1 {
-            let painted = cv
-            cv = PixelCanvas()
-            flipper(arm, far: false)
-            let layer = cv
-            cv = painted
-            for i in layer.px.indices where layer.px[i] != 0 {
-                let px = Double(i % PixelCanvas.w) + 0.5, py = Double(i / PixelCanvas.w) + 0.5
-                let onHead = headShapes.contains { c, rx, ry in
-                    let dx = (px - c.x) / (rx + 1), dy = (py - c.y) / (ry + 1)
-                    return dx * dx + dy * dy <= 1
-                }
-                if onHead { cv.px[i] = layer.px[i] }
-            }
-        }
+        // Flippers on the near side are in front of the body, so they stay in front of the head too,
+        // whatever height they reach.
+        for arm in flippers where !behind(arm) { flipper(arm, far: false) }
 
         for leg in legs where !footBehind(leg) { foot(leg) }
         cv.render(in: g)
