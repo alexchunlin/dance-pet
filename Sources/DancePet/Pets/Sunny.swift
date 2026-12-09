@@ -358,7 +358,9 @@ final class Sunny: ToonPet {
 
         guard view.frontal > -0.1 else { return }
         let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
-        let top = center.y - 1.5
+        // From the front the bill sits high, just under the eyes. With one eye showing, that eye can be
+        // right above or behind the bill, so the bill sits a pixel lower to keep clear of it.
+        let top = eyes.count == 2 ? center.y - 0.5 : center.y - 1.5
         if abs(view.lateral) < 0.55 {
             let beakX = center.x + view.lateral * hrx * 0.6
             sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
