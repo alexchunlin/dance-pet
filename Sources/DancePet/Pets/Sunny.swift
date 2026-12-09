@@ -244,21 +244,23 @@ final class Sunny: ToonPet {
         propellerCap(&cv, headCenter, view: view, dance: d)
         // The face sits a pixel below the head's centre.
         face(&cv, (headCenter.x, headCenter.y - 1), view: view, profile: profile, dance: d)
-        // A flipper raised to the head goes in front of its yellow sides, so its tip doesn't vanish
-        // behind the head, but still passes under the face, cap and cheeks.
-        let painted = cv
-        cv = PixelCanvas()
-        for arm in flippers where !behind(arm) { flipper(arm, far: false) }
-        let raised = cv
-        cv = painted
-        let headFill = [y | 0xFF00_0000, shade | 0xFF00_0000]
-        for i in raised.px.indices where raised.px[i] != 0 && headFill.contains(cv.px[i]) {
-            let px = Double(i % PixelCanvas.w) + 0.5, py = Double(i / PixelCanvas.w) + 0.5
-            let onHead = headShapes.contains { c, rx, ry in
-                let dx = (px - c.x) / rx, dy = (py - c.y) / ry
-                return dx * dx + dy * dy <= 1
+        // Flippers are drawn before the head, so one raised above it stays behind the whole head. One
+        // brought up to the face, with its tip no higher than the eyes (like holding a microphone in Vocal
+        // Sway), is in front of the body and so in front of the face too: it is drawn again over the head.
+        for arm in flippers where !behind(arm) && place(arm.tip).y <= headCenter.y + 1 {
+            let painted = cv
+            cv = PixelCanvas()
+            flipper(arm, far: false)
+            let layer = cv
+            cv = painted
+            for i in layer.px.indices where layer.px[i] != 0 {
+                let px = Double(i % PixelCanvas.w) + 0.5, py = Double(i / PixelCanvas.w) + 0.5
+                let onHead = headShapes.contains { c, rx, ry in
+                    let dx = (px - c.x) / (rx + 1), dy = (py - c.y) / (ry + 1)
+                    return dx * dx + dy * dy <= 1
+                }
+                if onHead { cv.px[i] = layer.px[i] }
             }
-            if onHead { cv.px[i] = raised.px[i] }
         }
 
         for leg in legs where !footBehind(leg) { foot(leg) }
@@ -425,8 +427,11 @@ final class Sunny: ToonPet {
         // just under the eyes and slides smoothly toward the front of the face, sticking out past the
         // head in profile.
         let beakX = center.x + view.lateral * (faceFront - 0.5) + 0.5
-        // Where the bill slides right under an eye, it drops a pixel so their outlines don't merge.
+        // Its height is counted from the eyes' top row, so the two never shift against each other as
+        // the head bobs. It sits high, its top level with the bottom of the eyes, and drops just one
+        // pixel where it passes right under an eye so their outlines don't merge.
         let underEye = eyes.contains { abs($0.x - beakX) < 3 }
-        sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX, top: center.y - (underEye ? 1.5 : 0.5))
+        let eyeTop = (center.y + 4).rounded(.down)
+        sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX, top: eyeTop - (underEye ? 5 : 4))
     }
 }
