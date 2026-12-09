@@ -39,6 +39,9 @@ final class Sunny: ToonPet {
     private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
     private static let beakSide = ["kkkkk.", "oooook", "ppppk.", "kkkk.."]
     private static let beakSideOpen = ["kkkkk.", "oooook", "kkkkk.", "rrk...", "ppk...", "kk...."]
+    // Three-quarter view, between front and side: the upper bill reaches a little farther forward.
+    private static let beakQuarter = [".kkkkkk..", "koooooook", "kppppppk.", ".kkkkkk.."]
+    private static let beakQuarterOpen = [".kkkkkk..", "koooooook", "kkrrrrkk.", ".kppppk..", "..kkkk..."]
     // Tall, narrow eyes look the same from the front and turned, so the pair always matches.
     private static let eyeOpen = [".k.", "kwk", "kkk", "kkk", ".k."]
     private static let eyeBlink = ["kkk"]
@@ -113,7 +116,13 @@ final class Sunny: ToonPet {
 
         // Chest and hips are separate shapes that follow the rig, so Sunny can twist, lean and bend.
         let hipCenter = place(CGPoint(x: 100, y: 62).applying(pose.torso))
-        let chestCenter = place(CGPoint(x: 100, y: 108).applying(pose.chest))
+        var chestCenter = place(CGPoint(x: 100, y: 108).applying(pose.chest))
+        // Sunny's body is short, so when the hips push out ahead of the chest, as in Body Wave, a chest and
+        // head that only followed the rig would sit far back: the belly would stick out past the bill and
+        // the back would hunch. They follow the hips partway instead. Lying down for the Worm, the body is
+        // meant to stretch out.
+        let sway = (1 - prone) * (hipCenter.x - chestCenter.x)
+        chestCenter.x += 0.3 * sway
         // The body's shapes tilt along the line from hips to chest; the head stays upright.
         let tilt = atan2(-(chestCenter.x - hipCenter.x), chestCenter.y - hipCenter.y)
         func along(_ c: (x: Double, y: Double), _ u: Double, _ v: Double) -> (x: Double, y: Double) {
@@ -123,10 +132,7 @@ final class Sunny: ToonPet {
         let impact = exp(-d.sinceBeat * 7) * d.awake * min(1, d.beatStrength)
         var headCenter = place(CGPoint(x: 100, y: 140).applying(pose.chest))
         headCenter.y -= 0.8 * impact
-        // Sunny's body is short, so when the hips push out ahead of the chest, as in Body Wave, a head
-        // that only followed the chest would sit far back with the belly sticking out past the bill.
-        // It follows the hips partway instead. Lying down for the Worm, the body is meant to stretch out.
-        headCenter.x += 0.65 * (1 - prone) * (hipCenter.x - chestCenter.x)
+        headCenter.x += 0.65 * sway
         // Penguins are nearly as deep as they are wide, so the body barely narrows when it turns.
         func width(_ bearing: BodyBearing) -> Double { max(0.8, abs(bearing.frontal) + 0.35 * abs(bearing.lateral)) }
         // A middle section between chest and hips keeps the body one smooth shape however it bends.
@@ -243,6 +249,22 @@ final class Sunny: ToonPet {
         propellerCap(&cv, headCenter, view: view, dance: d)
         // The face sits a pixel below the head's centre.
         face(&cv, (headCenter.x, headCenter.y - 1), view: view, profile: profile, dance: d)
+        // A flipper raised to the head goes in front of its yellow sides, so its tip doesn't vanish
+        // behind the head, but still passes under the face, cap and cheeks.
+        let painted = cv
+        cv = PixelCanvas()
+        for arm in flippers where !behind(arm) { flipper(arm, far: false) }
+        let raised = cv
+        cv = painted
+        let headFill = [y | 0xFF00_0000, shade | 0xFF00_0000]
+        for i in raised.px.indices where raised.px[i] != 0 && headFill.contains(cv.px[i]) {
+            let px = Double(i % PixelCanvas.w) + 0.5, py = Double(i / PixelCanvas.w) + 0.5
+            let onHead = headShapes.contains { c, rx, ry in
+                let dx = (px - c.x) / rx, dy = (py - c.y) / ry
+                return dx * dx + dy * dy <= 1
+            }
+            if onHead { cv.px[i] = raised.px[i] }
+        }
 
         for leg in legs where !footBehind(leg) { foot(leg) }
         cv.render(in: g)
@@ -305,25 +327,26 @@ final class Sunny: ToonPet {
             let angle = view.yaw + side * 0.6
             return (side, center.x + max(-(hrx - 3), min(hrx - 3, sin(angle) * hrx * 0.78)), cos(angle))
         }
-        // Two eyes always go with the front view of the bill, and one eye with its side view, so the face
-        // never shows one eye above a bill seen from the front. Past that switch the near eye moves
-        // forward toward the bill, so in profile no eye-sized space is left in front of it.
+        // The face has three views: front, three-quarter and side. Both eyes show from the front and in
+        // three-quarter view, and one eye from the side. In side view the near eye moves forward toward
+        // the bill, so no eye-sized space is left in front of it.
         let ahead: Double = view.lateral >= 0 ? 1 : -1
-        let sideView = abs(view.lateral) >= 0.55
+        let quarterView = abs(view.lateral) >= 0.4, sideView = abs(view.lateral) >= 0.8
         let muzzleFront = center.x + view.lateral * hrx * muzzle.reach + ahead * muzzle.radius * profile
         // How far the front of the face reaches from the head's centre: the head's side or the muzzle.
         let faceFront = max(hrx, abs(muzzleFront - center.x))
         var near = placed.max { $0.facing < $1.facing }!
-        let forward = center.x + ahead * (faceFront - 3.5)
-        let shift = min(1, max(0, (abs(view.lateral) - 0.55) / 0.3))
+        let forward = center.x + ahead * (faceFront - 4)
+        let shift = min(1, max(0, (abs(view.lateral) - 0.8) / 0.2))
         near.x += ahead * shift * max(0, ahead * (forward - near.x))
-        let eyes = placed.compactMap { eye -> (side: Double, x: Double, facing: Double)? in
-            guard eye.side != near.side else { return near }
-            guard !sideView else { return nil }
-            // The far eye keeps a gap from the near one but stays inside the head.
-            let limit = center.x + ahead * (hrx - 2)
-            let x = ahead > 0 ? min(limit, max(eye.x, near.x + 4.5)) : max(limit, min(eye.x, near.x - 4.5))
-            return (eye.side, x, eye.facing)
+        var eyes = [near]
+        if !sideView, var far = placed.first(where: { $0.side != near.side }) {
+            // The far eye stays inside the head; if that crowds it against the near eye, the near eye
+            // moves back to keep a gap between them.
+            let gap = 5.0, limit = center.x + ahead * (faceFront - 1.5)
+            far.x = ahead > 0 ? min(limit, max(far.x, near.x + gap)) : max(limit, min(far.x, near.x - gap))
+            if ahead * (far.x - near.x) < gap { eyes[0].x = far.x - ahead * gap }
+            eyes.append(far)
         }
         guard view.frontal > -0.25, let first = eyes.min(by: { $0.x < $1.x }), let last = eyes.max(by: { $0.x < $1.x }) else { return }
         // The cream mask wraps around the eyes. Turned away from the front it reaches on to the front
@@ -366,18 +389,21 @@ final class Sunny: ToonPet {
 
         guard view.frontal > -0.1 else { return }
         let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
-        // From the front the bill sits high, just under the eyes. With one eye showing, that eye can be
-        // right above or behind the bill, so the bill sits a pixel lower to keep clear of it.
-        let top = eyes.count == 2 ? center.y - 0.5 : center.y - 1.5
-        if !sideView {
-            let beakX = center.x + view.lateral * hrx * 0.6
-            sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
-        } else {
+        // The bill sits just under the eyes. In three-quarter view it is right below both eyes, so it
+        // sits a pixel lower there to keep clear of them.
+        let top = center.y - 0.5
+        if sideView {
             // The bill's base sits on the front of the face and its tip sticks out past it. Placing it
             // from the front of the face keeps it from sitting back inside the head when Sunny is only
             // partly turned.
             let beakX = center.x + ahead * (faceFront + 1.2)
             sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX, top: top, mirror: view.lateral < 0)
+        } else if quarterView {
+            let beakX = center.x + view.lateral * hrx * 0.6 + ahead * 0.5
+            sprite(&cv, singing ? Self.beakQuarterOpen : Self.beakQuarter, centerX: beakX, top: top - 1, mirror: view.lateral < 0)
+        } else {
+            let beakX = center.x + view.lateral * hrx * 0.6
+            sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
         }
     }
 }
