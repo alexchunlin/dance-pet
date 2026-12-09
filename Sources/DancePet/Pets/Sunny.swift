@@ -4,7 +4,7 @@ import Cocoa
 import Foundation
 #endif
 
-/// A chubby yellow penguin drawn as pixel art on a 40 × 50 grid. Its tuft springs up with the hi-hats
+/// A yellow penguin drawn as pixel art on a 40 × 50 grid. Its tuft springs up with the hi-hats
 /// and its beak opens to sing along.
 final class Sunny: ToonPet {
     override class var id: String { "sunny" }
@@ -14,30 +14,31 @@ final class Sunny: ToonPet {
     override class var heart: UInt32 { 0xff6f61 }
     override class var rig: CharacterRig {
         CharacterRig(limbs: [
-            RigLimb(.foot, 92, 36, 88, 10, 14, 14, bend: -1, side: -1),
-            RigLimb(.foot, 108, 36, 112, 10, 14, 14, bend: 1, side: 1),
-            RigLimb(.hand, 66, 100, 54, 66, 19, 19, bend: 1, side: -1),
-            RigLimb(.hand, 134, 100, 146, 66, 19, 19, bend: -1, side: 1),
+            RigLimb(.foot, 91, 46, 87, 10, 19, 19, bend: -1, side: -1),
+            RigLimb(.foot, 109, 46, 113, 10, 19, 19, bend: 1, side: 1),
+            RigLimb(.hand, 66, 122, 42, 86, 23, 23, bend: 1, side: -1),
+            RigLimb(.hand, 134, 122, 158, 86, 23, 23, bend: -1, side: 1),
         ])
     }
 
-    // k outline, y feathers, d feather shade, c cream, o beak and feet, r inside the beak, w eye shine.
+    // k outline, y feathers, d feather shade, c cream, o beak and feet, p lower bill, r inside the bill, w eye shine.
     private static let colors: [Character: UInt32] = [
         "k": 0x4a2a0c, "y": 0xffc629, "d": 0xe8961a, "c": 0xfff3d0,
-        "o": 0xff8a24, "r": 0x8c2f1c, "w": 0xffffff,
+        "o": 0xff8a24, "p": 0xe0661a, "r": 0x8c2f1c, "w": 0xffffff,
     ]
     private static func color(_ c: Character) -> UInt32 { colors[c]! }
 
     // Sizes in grid cells (5 points each).
-    private let body = (rx: 9.5, ry: 10.0), head = (rx: 8.0, ry: 7.0)
+    private let chest = (rx: 7.5, ry: 7.5), waist = (rx: 8.2, ry: 6.0), pelvis = (rx: 8.4, ry: 7.0), head = (rx: 7.5, ry: 6.5)
 
     // Sprites, rows top to bottom. Side views face right and are mirrored to face left.
     private static let footFront = [".kkkkk.", "kooooook", "kkkkkkk"]
     private static let footSide = ["kkkkk...", "kooooook", "kkkkkkkk"]
-    private static let beakFront = [".kkk.", "koook", ".kok.", "..k.."]
-    private static let beakFrontOpen = [".kkk.", "koook", "krrrk", "koook", ".kkk."]
-    private static let beakSide = ["kkk..", "ooook", "kkkk."]
-    private static let beakSideOpen = ["kkk..", "ooook", "rrkk.", "oook.", "kkk.."]
+    // A wide, flat bill: upper half orange, lower half a darker orange.
+    private static let beakFront = [".kkkkk.", "koooook", "kpppppk", ".kkkkk."]
+    private static let beakFrontOpen = [".kkkkk.", "koooook", "kkrrrkk", ".kpppk.", "..kkk.."]
+    private static let beakSide = ["kkkkk.", "oooook", "ppppk.", "kkkk.."]
+    private static let beakSideOpen = ["kkkkk.", "oooook", "kkkkk.", "rrk...", "ppk...", "kk...."]
     private static let eyeOpen = [".kk.", "kwkk", "kkkk", ".kk."]
     private static let eyeBlink = ["kkkk"]
     private static let eyeAsleep = ["k..k", ".kk."]
@@ -78,44 +79,50 @@ final class Sunny: ToonPet {
         let prone = d.motion?.floorwork.worm ?? 0
         if prone > 0 {
             g.concatenate(pose.stage.inverted())
-            g.translateBy(x: 0, y: 34 * prone)
+            g.translateBy(x: 0, y: 24 * prone)
             g.concatenate(pose.stage)
         }
         var cv = PixelCanvas()
         let ribs = pose.body.ribs, hips = pose.body.hips, view = pose.body.head
         let k = Self.color("k"), y = Self.color("y"), shade = Self.color("d"), cream = Self.color("c"), orange = Self.color("o")
 
-        let bodyCenter = cell(CGPoint(x: 100, y: 64).applying(pose.torso))
-        let headCenter = cell(CGPoint(x: 100, y: 134).applying(pose.chest))
+        // Chest and hips are separate shapes that follow the rig, so Sunny can twist, lean and bend.
+        let hipCenter = cell(CGPoint(x: 100, y: 62).applying(pose.torso))
+        let chestCenter = cell(CGPoint(x: 100, y: 108).applying(pose.chest))
+        let headCenter = cell(CGPoint(x: 100, y: 146).applying(pose.chest))
         // Penguins are nearly as deep as they are wide, so the body barely narrows when it turns.
-        let width = max(0.82, abs(ribs.frontal) + 0.35 * abs(ribs.lateral))
+        func width(_ bearing: BodyBearing) -> Double { max(0.8, abs(bearing.frontal) + 0.35 * abs(bearing.lateral)) }
+        // A middle section between chest and hips keeps the body one smooth shape however it bends.
+        let waistCenter = (x: (hipCenter.x + chestCenter.x) / 2, y: (hipCenter.y + chestCenter.y) / 2)
+        let waistWidth = (width(hips) + width(ribs)) / 2
+        let parts = [(hipCenter, pelvis.rx * width(hips), pelvis.ry), (waistCenter, waist.rx * waistWidth, waist.ry),
+                     (chestCenter, chest.rx * width(ribs), chest.ry), (headCenter, head.rx, head.ry)]
 
-        // Legs are short and mostly hidden by the belly.
         let legs = pose.limbs.filter { $0.limb.role == .foot }
         for leg in legs {
-            stroke(&cv, cell(leg.start), cell(leg.tip), 1.4, 1.4, k)
-            stroke(&cv, cell(leg.start), cell(leg.tip), 0.6, 0.6, orange)
+            stroke(&cv, cell(leg.start), cell(leg.joint), 1.7, 1.6, k); stroke(&cv, cell(leg.joint), cell(leg.tip), 1.6, 1.5, k)
+            stroke(&cv, cell(leg.start), cell(leg.joint), 0.9, 0.8, orange); stroke(&cv, cell(leg.joint), cell(leg.tip), 0.8, 0.7, orange)
         }
 
         let flippers = pose.limbs.filter { $0.limb.role == .hand }
-        // Flippers rest against the sides, behind the body, and come forward for claps and points.
-        let inFront = (d.motion?.clapReach ?? 0) > 0.1 || [.sprinkler, .daBlocBoy, .lighterSway].contains(d.move)
+        // Flippers sit in front of the body, except the far one when Sunny is turned sideways.
+        let sideways = abs(ribs.lateral) > 0.35
+        func behind(_ arm: LimbPose) -> Bool { sideways && arm.limb.side != ribs.nearSide }
         func flipper(_ arm: LimbPose, far: Bool) {
             let a = cell(arm.start), j = cell(arm.joint), t = cell(arm.tip)
             let mid = (x: (a.x + j.x) / 2, y: (a.y + j.y) / 2)
-            stroke(&cv, a, mid, 2.4, 2.2, k); stroke(&cv, mid, j, 2.2, 2.0, k); stroke(&cv, j, t, 2.0, 1.5, k)
+            // Broad at the shoulder, tapering to a rounded tip.
+            stroke(&cv, a, mid, 3.4, 3.2, k); stroke(&cv, mid, j, 3.2, 2.8, k); stroke(&cv, j, t, 2.8, 1.9, k)
             let fill = far ? shade : y
-            stroke(&cv, a, mid, 1.5, 1.3, fill); stroke(&cv, mid, j, 1.3, 1.1, fill); stroke(&cv, j, t, 1.1, 0.6, fill)
+            stroke(&cv, a, mid, 2.5, 2.3, fill); stroke(&cv, mid, j, 2.3, 1.9, fill); stroke(&cv, j, t, 1.9, 1.0, fill)
         }
-        for arm in flippers where !inFront || arm.limb.side != ribs.nearSide {
-            flipper(arm, far: abs(ribs.lateral) > 0.35 && arm.limb.side != ribs.nearSide)
-        }
+        for arm in flippers where behind(arm) { flipper(arm, far: true) }
 
         // The tail pokes out behind when Sunny turns away.
         let away = hips.lateral > 0.25 ? -1.0 : (hips.lateral < -0.25 ? 1.0 : 0.0)
         func tail() {
-            let root = cell(CGPoint(x: 100 + 34 * away, y: 30).applying(pose.torso))
-            let tip = cell(CGPoint(x: 100 + 50 * away, y: 22).applying(pose.torso))
+            let root = cell(CGPoint(x: 100 + 30 * away, y: 36).applying(pose.torso))
+            let tip = cell(CGPoint(x: 100 + 46 * away, y: 28).applying(pose.torso))
             stroke(&cv, root, tip, 2.0, 1.3, k)
             stroke(&cv, root, tip, 1.1, 0.4, shade)
         }
@@ -134,22 +141,34 @@ final class Sunny: ToonPet {
         }
 
         // Head and body share one outline, then each is shaded on its lower right.
-        ellipse(&cv, bodyCenter, body.rx * width + 1, body.ry + 1, k)
-        ellipse(&cv, headCenter, head.rx + 1, head.ry + 1, k)
-        ellipse(&cv, bodyCenter, body.rx * width, body.ry, shade)
-        ellipse(&cv, headCenter, head.rx, head.ry, shade)
-        ellipse(&cv, (bodyCenter.x - 0.9, bodyCenter.y + 0.7), body.rx * width - 0.9, body.ry - 0.7, y)
-        ellipse(&cv, (headCenter.x - 0.8, headCenter.y + 0.6), head.rx - 0.8, head.ry - 0.6, y)
+        // One outline goes round head and body together. The head is filled after the flippers so they
+        // pass under the face, and its fill covers the seam with the chest.
+        for (c, rx, ry) in parts { ellipse(&cv, c, rx + 1, ry + 1, k) }
+        func fill(_ list: ArraySlice<((x: Double, y: Double), Double, Double)>) {
+            for (c, rx, ry) in list { ellipse(&cv, c, rx, ry, shade) }
+            for (c, rx, ry) in list { ellipse(&cv, (c.x - 0.8, c.y + 0.6), rx - 0.8, ry - 0.6, y) }
+        }
+        fill(parts.dropLast())
 
+        // The cream front runs down the chest and belly, shifting toward the side Sunny faces.
         if ribs.frontal > -0.15 {
-            let belly = (x: bodyCenter.x + ribs.lateral * body.rx * 0.42, y: bodyCenter.y - 1.2)
-            ellipse(&cv, belly, body.rx * 0.7 * max(0.35, ribs.frontal), body.ry * 0.78, cream)
+            ellipse(&cv, (chestCenter.x + ribs.lateral * chest.rx * 0.45, chestCenter.y - 1),
+                    chest.rx * 0.5 * max(0.35, ribs.frontal), chest.ry * 0.8, cream)
+        }
+        if ribs.frontal + hips.frontal > -0.3 {
+            let turn = (ribs.lateral + hips.lateral) / 2, facing = max(0.35, (ribs.frontal + hips.frontal) / 2)
+            ellipse(&cv, (waistCenter.x + turn * waist.rx * 0.45, waistCenter.y), waist.rx * 0.56 * facing, waist.ry * 0.9, cream)
+        }
+        if hips.frontal > -0.15 {
+            ellipse(&cv, (hipCenter.x + hips.lateral * pelvis.rx * 0.45, hipCenter.y + 0.5),
+                    pelvis.rx * 0.58 * max(0.35, hips.frontal), pelvis.ry * 0.78, cream)
         }
         if hips.frontal <= -0.3 { tail() }
 
-        face(&cv, headCenter, view: view, dance: d)
 
-        for arm in flippers where inFront && arm.limb.side == ribs.nearSide { flipper(arm, far: false) }
+        for arm in flippers where !behind(arm) { flipper(arm, far: false) }
+        fill(parts.suffix(1))
+        face(&cv, headCenter, view: view, dance: d)
 
         for leg in legs {
             let tip = cell(leg.tip)
@@ -189,17 +208,19 @@ final class Sunny: ToonPet {
             } else {
                 rows = Self.eyeOpen
             }
-            sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 2, mirror: mirror)
+            sprite(&cv, rows, centerX: x + (rows[0].count % 2 == 0 ? 0.5 : 0), top: center.y + 3, mirror: mirror)
         }
 
         guard view.frontal > -0.1 else { return }
         let singing = d.awake * d.audio.vocal > 0.5 || d.isBooped
-        let beakX = center.x + view.lateral * head.rx * 0.85
-        let top = center.y - 1.5
+        let top = center.y - 0.5
         if abs(view.lateral) < 0.55 {
+            let beakX = center.x + view.lateral * head.rx * 0.6
             sprite(&cv, singing ? Self.beakFrontOpen : Self.beakFront, centerX: beakX + 0.5, top: top)
         } else {
-            sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX + (view.lateral > 0 ? 1.5 : -0.5),
+            // The bill's base sits on the face and the rest sticks out past the head.
+            let beakX = center.x + view.lateral * head.rx * 0.7
+            sprite(&cv, singing ? Self.beakSideOpen : Self.beakSide, centerX: beakX + (view.lateral > 0 ? 1.5 : -1.5),
                    top: top, mirror: view.lateral < 0)
         }
     }
