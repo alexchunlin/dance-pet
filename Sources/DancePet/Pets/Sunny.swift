@@ -16,8 +16,8 @@ final class Sunny: ToonPet {
         CharacterRig(limbs: [
             RigLimb(.foot, 91, 46, 87, 10, 19, 19, bend: -1, side: -1),
             RigLimb(.foot, 109, 46, 113, 10, 19, 19, bend: 1, side: 1),
-            RigLimb(.hand, 70, 96, 50, 58, 22, 22, bend: 1, side: -1),
-            RigLimb(.hand, 130, 96, 150, 58, 22, 22, bend: -1, side: 1),
+            RigLimb(.hand, 65, 98, 38, 66, 22, 22, bend: 1, side: -1),
+            RigLimb(.hand, 135, 98, 162, 66, 22, 22, bend: -1, side: 1),
         ])
     }
 
@@ -115,6 +115,9 @@ final class Sunny: ToonPet {
             let a = cell(arm.start)
             var j = cell(arm.joint), t = cell(arm.tip)
             j.x += arm.limb.side * 0.6 * impact; t.x += arm.limb.side * 1.6 * impact; t.y += 1.2 * impact
+            // Keep outstretched flippers a few pixels inside the window.
+            let edge = Double(PixelCanvas.w) - 3
+            j.x = min(edge, max(3, j.x)); t.x = min(edge, max(3, t.x))
             let mid = (x: (a.x + j.x) / 2, y: (a.y + j.y) / 2)
             // Broad at the shoulder, tapering to a rounded tip.
             stroke(&cv, a, mid, 3.4, 3.2, k); stroke(&cv, mid, j, 3.2, 2.8, k); stroke(&cv, j, t, 2.8, 1.9, k)
@@ -211,10 +214,10 @@ final class Sunny: ToonPet {
         }
         // The brim sticks out toward the way Sunny faces.
         if view.frontal > -0.3 {
-            let reach = 2 + 3 * abs(view.lateral)
+            let reach = 1 + 2 * abs(view.lateral)
             let front = cx + view.lateral * (rx + reach - 2)
-            let left = Int((min(front - 3, cx - rx * view.frontal)).rounded(.down))
-            let right = Int((max(front + 3, cx + rx * view.frontal)).rounded(.down))
+            let left = max(2, Int((min(front - 2, cx - rx * view.frontal)).rounded(.down)))
+            let right = min(PixelCanvas.w - 3, Int((max(front + 2, cx + rx * view.frontal)).rounded(.down)))
             cv.hline(left - 1, right + 1, low, k)
             cv.hline(left, right, low + 1, brim)
             cv.hline(left - 1, right + 1, low + 2, k)
