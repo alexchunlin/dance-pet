@@ -8,6 +8,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     init(options: Options) { self.options = options }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let waiting = (window?.contentView as? PetView)?.party.returnPetsBeforeQuit {
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return waiting == true ? .terminateLater : .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         (window?.contentView as? PetView)?.saveRoutine()
     }
