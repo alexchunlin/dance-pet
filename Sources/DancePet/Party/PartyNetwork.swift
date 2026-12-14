@@ -853,7 +853,7 @@ private final class PartyDiscoveryBeacon {
             self.fd = sock
             // IP_MULTICAST_TTL = 1 keeps beacons strictly on the local Wi-Fi subnet.
             #if os(Windows)
-            _ = PartySocketRuntime.setOption(sock, level: IPPROTO_IP.rawValue, name: IP_MULTICAST_TTL, value: Int32(1))
+            _ = PartySocketRuntime.setOption(sock, level: Int32(IPPROTO_IP), name: IP_MULTICAST_TTL, value: Int32(1))
             #else
             _ = PartySocketRuntime.setOption(sock, level: Int32(IPPROTO_IP), name: IP_MULTICAST_TTL, value: UInt8(1))
             #endif
@@ -1078,7 +1078,7 @@ final class PartyDiscoveryBrowser {
             for i in 0..<4 { raw[i] = 0 }
         }
         #if os(Windows)
-        _ = PartySocketRuntime.setOption(sock, level: IPPROTO_IP.rawValue, name: IP_ADD_MEMBERSHIP, value: mreq)
+        _ = PartySocketRuntime.setOption(sock, level: Int32(IPPROTO_IP), name: IP_ADD_MEMBERSHIP, value: mreq)
         #else
         _ = PartySocketRuntime.setOption(sock, level: Int32(IPPROTO_IP), name: IP_ADD_MEMBERSHIP, value: mreq)
         #endif
