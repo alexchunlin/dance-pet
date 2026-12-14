@@ -39,22 +39,27 @@ extension DanceMotion {
         let phase = beat-floor(beat)
         switch move {
         case .daBlocBoy:
-            // The same leg reloads behind the knee on every hop. The supporting
-            // shoe returns to its mark as the fist and free foot shoot forward.
-            let shoot = smoothstep((phase-0.21)/0.23)*(1-smoothstep((phase-0.57)/0.38))
-            let hop = sin(.pi*min(1, phase/0.44))
-            let entry = smoothstep((beat-1)/0.70)
-            let extensionX = 1.08+0.10*(reference?.leftHand.x ?? 0)
-            let ankle = CGPoint(x: rightFoot.x-0.31+extensionX*shoot, y: 0.47-0.27*shoot)
-            leftFoot.x += (ankle.x-leftFoot.x)*entry
-            leftFoot.y += (ankle.y-leftFoot.y)*entry
-            flight = 0.23*hop*hop*entry
+            // Hop/cock at the end of the beat (phase 0.55..0.92), then LAND + SHOOT
+            // arm and low bent-knee heel kick forward-down right on the downbeat (0.0..0.40).
+            let shoot: Double
+            if phase < 0.55 {
+                shoot = 1 - smoothstep((phase - 0.34) / 0.20)
+            } else {
+                shoot = smoothstep((phase - 0.86) / 0.14)
+            }
+            let hopPhase = min(1, max(0, (phase - 0.55) / 0.37))
+            let hop = sin(.pi * hopPhase)
+            let entry = smoothstep(beat / 0.35)
+            let ankle = CGPoint(x: rightFoot.x + 0.20 + 0.64 * shoot, y: 0.26 - 0.24 * shoot)
+            leftFoot.x += (ankle.x - leftFoot.x) * entry
+            leftFoot.y += (ankle.y - leftFoot.y) * entry
+            flight = 0.20 * hop * hop * entry
             pivotSide = 1
-            pivotWeight = 0.73*entry
-            leftHand = CGPoint(x: -0.48+1.49*shoot, y: 0.53-0.79*shoot)
-            rightHand = CGPoint(x: -0.34-0.21*shoot, y: -0.68+0.14*shoot)
-            lean = -0.44-0.55*shoot
-            dip = 0.20+0.47*shoot
+            pivotWeight = 0.75 * entry
+            leftHand = CGPoint(x: -0.08 + 0.60 * shoot, y: -0.05 - 0.35 * shoot)
+            rightHand = CGPoint(x: -0.34 - 0.08 * shoot, y: -0.36 - 0.08 * shoot)
+            lean = 0.06 + 0.14 * shoot
+            dip = 0.16 + 0.38 * shoot
         case .sprinkler:
             let count = beat.truncatingRemainder(dividingBy: 4)
             let tick = smoothstep(phase/0.25)
@@ -157,7 +162,7 @@ struct Floorwork {
         let armLength = arm?.limb.restReach ?? 50
         let kick = sin(kickBeat * .pi)
         let kickHit = kick*smoothstep(abs(kick)/0.72)
-        let scale = 1-0.24*worm-0.10*kickout
+        let scale = 1 - 0.08 * worm - 0.08 * kickout
         let wormHip = 21+legLength*0.43*hipLift
         let wormChest = 21+armLength*0.51*chestLift
         // Aim the waist-to-collar segment at the captured chest level. Limit

@@ -384,6 +384,42 @@ final class Visor: RiggedPet {
             (87, 158), (114, 158), (123.5, 151),
             (119.5, 134), (113.5, 104)
         ], color: white)
+        // Subtle off-white karate gi lapel (front) and center-back seam (back) so torso rotation reads clearly.
+        if ribs.aspect <= 1 {
+            let cx = ribs.aspect == 0 ? 100.5 : 105.0
+            // Left lapel descending to the V-apex and wrapping over toward the belt.
+            fillCoords([
+                (cx - 11.5, 157.5), (cx - 7.0, 157.5),
+                (cx + 3.0, 127.0), (cx - 1.5, 127.0)
+            ], color: offWhite)
+            // Right lapel descending into the V-apex.
+            fillCoords([
+                (cx + 7.0, 157.5), (cx + 11.5, 157.5),
+                (cx + 2.5, 129.0), (cx - 1.5, 129.0)
+            ], color: offWhite)
+            // Lower crossover fold from V-apex down to the black belt.
+            fillCoords([
+                (cx - 1.5, 128.0), (cx + 2.5, 128.0),
+                (cx + 6.5, 107.0), (cx + 2.5, 107.0)
+            ], color: offWhite)
+        } else if ribs.aspect >= 3 {
+            let cx = ribs.aspect == 4 ? 100.5 : 95.0
+            // Subtle center-back vertical gi seam + shoulder yoke.
+            fillCoords([
+                (cx - 2.0, 156.5), (cx + 2.0, 156.5),
+                (cx + 2.0, 107.0), (cx - 2.0, 107.0)
+            ], color: offWhite)
+            fillCoords([
+                (85.0, 154.5), (116.0, 154.5),
+                (116.0, 150.5), (85.0, 150.5)
+            ], color: offWhite)
+        } else {
+            // Side profile: subtle cool back-edge shading so front vs back reads cleanly mid-turn.
+            fillCoords([
+                (82.5, 107.0), (87.0, 107.0),
+                (83.5, 151.0), (79.0, 149.0)
+            ], color: offWhite)
+        }
         c.restoreGState()
 
         // 6. Thin black martial-arts belt & swaying tails tied snugly at the waist.

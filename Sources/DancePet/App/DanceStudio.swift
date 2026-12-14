@@ -55,6 +55,8 @@ final class DanceStudio: NSPanel {
         body.addArrangedSubview(NSButton(title: "Tour party & breaking", target: self, action: #selector(tourParty)))
         detail.heightAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
         sourceLabel.stringValue = localSource
+        sourceLabel.lineBreakMode = .byTruncatingTail
+        sourceLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         body.addArrangedSubview(sourceLabel)
         let grid = NSGridView(views: zip(meters, indicators).map { [NSTextField(labelWithString: $0.0), $0.1] })
         grid.rowSpacing = 6
@@ -67,7 +69,8 @@ final class DanceStudio: NSPanel {
             body.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 18),
             body.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -18),
             body.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 18),
-            detail.widthAnchor.constraint(equalTo: body.widthAnchor)
+            detail.widthAnchor.constraint(equalTo: body.widthAnchor),
+            sourceLabel.widthAnchor.constraint(equalTo: body.widthAnchor)
         ])
     }
 
@@ -85,12 +88,26 @@ final class DanceStudio: NSPanel {
     @objc private func tourParty() { tour(DanceMove.partyTour) }
     @objc private func tourTurns() { tour([.brightSpin, .twerk, .bodyWave, .houseJack, .runningMan]) }
 
-    func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot, visiting: Bool) {
-        sourceLabel.stringValue = visiting ? "Party host’s audio" : localSource
+    func refresh(
+        move: DanceMove,
+        manual: DanceMove?,
+        tourIndex: Int?,
+        tourCount: Int,
+        mood: MusicMood,
+        genre: MusicGenre = .auto,
+        bpm: Int? = nil,
+        frame: AudioState.Snapshot,
+        visiting: Bool
+    ) {
+        var sourceParts = [visiting ? "Party host’s audio" : localSource]
+        if let bpm { sourceParts.append("\(bpm) BPM") }
+        if genre != .auto { sourceParts.append(genre.rawValue) }
+        sourceLabel.stringValue = sourceParts.joined(separator: " · ")
         currentMove = move
         let prefix = tourIndex.map { "\($0 + 1)/\(tourCount)  " } ?? ""
         titleLabel.stringValue = prefix + move.title
-        detail.stringValue = manual == nil ? "\(mood.rawValue) · \(move.detail)" : move.detail
+        let autoDetail = genre == .auto ? "\(mood.rawValue) · \(move.detail)" : "\(genre.rawValue) · \(mood.rawValue) · \(move.detail)"
+        detail.stringValue = manual == nil ? autoDetail : move.detail
         let selectedIndex = manual.flatMap { DanceMove.allCases.firstIndex(of: $0) } ?? -1
         if picker.indexOfSelectedItem != selectedIndex + 1 {
             picker.selectItem(at: selectedIndex + 1)

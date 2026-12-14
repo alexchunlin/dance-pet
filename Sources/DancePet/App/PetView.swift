@@ -56,8 +56,10 @@ final class PetView: NSView {
             PartySprite.encode { self.drawPet(in: $0) }
         }
         if let studio, studio.isVisible, now >= refreshAt {
+            let bpm = engine.current.awake > 0.1 ? Int((60.0 / max(0.25, engine.current.beatInterval)).rounded()) : nil
             studio.refresh(move: engine.current.move, manual: engine.manualMove,
-                           tourIndex: tourIndex, tourCount: tourMoves.count, mood: engine.director.mood, frame: frame, visiting: party.audio != nil)
+                           tourIndex: tourIndex, tourCount: tourMoves.count, mood: engine.director.mood,
+                           genre: engine.director.genre, bpm: bpm, frame: frame, visiting: party.audio != nil)
             refreshAt = now + 0.08
         }
         needsDisplay = true

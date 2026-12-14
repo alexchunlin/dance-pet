@@ -39,7 +39,7 @@ final class WinDanceStudio {
     }
 
     init(simulated: Bool, select: @escaping (DanceMove?) -> Void, tour: @escaping ([DanceMove]) -> Void) {
-        self.localSource = simulated ? "Simulated audio • silent preview" : "System audio (WASAPI loopback)"
+        self.localSource = simulated ? "Simulated audio • silent preview" : "System audio (WASAPI)"
         self.selectMove = select
         self.tour = tour
         buildWindow()
@@ -71,15 +71,21 @@ final class WinDanceStudio {
         tourIndex: Int?,
         tourCount: Int,
         mood: MusicMood,
+        genre: MusicGenre = .auto,
+        bpm: Int? = nil,
         frame: AudioState.Snapshot,
         visiting: Bool
     ) {
         guard let hwnd else { return }
         currentMove = move
-        WinUI.setText(sourceLabel, visiting ? "Party host's audio" : localSource)
+        var sourceParts = [visiting ? "Party host's audio" : localSource]
+        if let bpm { sourceParts.append("\(bpm) BPM") }
+        if genre != .auto { sourceParts.append(genre.rawValue) }
+        WinUI.setText(sourceLabel, sourceParts.joined(separator: " · "))
         let prefix = tourIndex.map { "\($0 + 1)/\(tourCount)  " } ?? ""
         WinUI.setText(titleLabel, prefix + move.title)
-        WinUI.setText(detailLabel, manual == nil ? "\(mood.rawValue) · \(move.detail)" : move.detail)
+        let autoDetail = genre == .auto ? "\(mood.rawValue) · \(move.detail)" : "\(genre.rawValue) · \(mood.rawValue) · \(move.detail)"
+        WinUI.setText(detailLabel, manual == nil ? autoDetail : move.detail)
 
         let selectedIndex = (manual.flatMap { DanceMove.allCases.firstIndex(of: $0) } ?? -1) + 1
         if selectedIndex != lastSelectedComboIndex, let picker {
@@ -91,7 +97,7 @@ final class WinDanceStudio {
             frame.kick, frame.snare, frame.hiHat, frame.bass,
             frame.vocal, frame.treble, frame.onset, frame.brightness
         ]
-        var meterArea = RECT(left: 14, top: 248, right: 396, bottom: 480)
+        var meterArea = RECT(left: 14, top: 266, right: 396, bottom: 498)
         _ = InvalidateRect(hwnd, &meterArea, false)
     }
 
@@ -119,7 +125,7 @@ final class WinDanceStudio {
         let hInstance = GetModuleHandleW(nil)
         let work = WinUI.workArea()
         let w: Int32 = 414
-        let h: Int32 = 524
+        let h: Int32 = 538
         let x = work.left + (work.right - work.left - w) / 2
         let y = work.top + (work.bottom - work.top - h) / 2
 
@@ -190,38 +196,38 @@ final class WinDanceStudio {
         detailLabel = makeControl(
             "STATIC", "",
             style: DWORD(WS_CHILD | WS_VISIBLE),
-            x: 16, y: 84, w: 366, h: 42
+            x: 16, y: 84, w: 366, h: 52
         )
 
         _ = makeControl(
             "BUTTON", "Watch dancer reference",
             style: DWORD(WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON),
-            x: 16, y: 132, w: 176, h: 28,
+            x: 16, y: 142, w: 176, h: 28,
             id: .watchRef
         )
         _ = makeControl(
             "BUTTON", "Tour turns & hips",
             style: DWORD(WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON),
-            x: 16, y: 168, w: 140, h: 28,
+            x: 16, y: 176, w: 140, h: 28,
             id: .tourTurns
         )
         _ = makeControl(
             "BUTTON", "Tour isolations",
             style: DWORD(WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON),
-            x: 166, y: 168, w: 128, h: 28,
+            x: 166, y: 176, w: 128, h: 28,
             id: .tourIsolations
         )
         _ = makeControl(
             "BUTTON", "Tour party & breaking",
             style: DWORD(WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON),
-            x: 16, y: 202, w: 176, h: 28,
+            x: 16, y: 210, w: 176, h: 28,
             id: .tourParty
         )
 
         sourceLabel = makeControl(
             "STATIC", localSource,
-            style: DWORD(WS_CHILD | WS_VISIBLE),
-            x: 16, y: 236, w: 366, h: 20
+            style: DWORD(WS_CHILD | WS_VISIBLE | SS_ENDELLIPSIS),
+            x: 16, y: 244, w: 366, h: 20
         )
     }
 
@@ -272,7 +278,7 @@ final class WinDanceStudio {
             if let fillBrush { DeleteObject(UnsafeMutableRawPointer(fillBrush)) }
         }
 
-        let startY: Int32 = 264
+        let startY: Int32 = 270
         let rowHeight: Int32 = 26
         let barLeft: Int32 = 136
         let barWidth: Int32 = 244

@@ -80,6 +80,8 @@ final class LinuxDanceStudio {
         row([button("Tour turns & hips") { tour([.brightSpin, .twerk, .bodyWave, .houseJack, .runningMan]) },
              button("Tour isolations") { tour([.brightSpin, .chestHit, .ribSlide, .fresno, .boogalooRoll, .downLock]) }])
         row([button("Tour party & breaking") { tour(DanceMove.partyTour) }])
+        gtk_label_set_ellipsize(cast(sourceLabel), PANGO_ELLIPSIZE_END)
+        gtk_label_set_max_width_chars(cast(sourceLabel), 44)
         add(leftAligned(sourceLabel))
 
         let grid = gtk_grid_new()!
@@ -114,12 +116,26 @@ final class LinuxDanceStudio {
         gtk_show_uri_on_window(cast(window), phrase.sourceURL.absoluteString, UInt32(GDK_CURRENT_TIME), nil)
     }
 
-    func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot, visiting: Bool = false) {
-        gtk_label_set_text(cast(sourceLabel), visiting ? "Party host’s audio" : localSource)
+    func refresh(
+        move: DanceMove,
+        manual: DanceMove?,
+        tourIndex: Int?,
+        tourCount: Int,
+        mood: MusicMood,
+        genre: MusicGenre = .auto,
+        bpm: Int? = nil,
+        frame: AudioState.Snapshot,
+        visiting: Bool = false
+    ) {
+        var sourceParts = [visiting ? "Party host’s audio" : localSource]
+        if let bpm { sourceParts.append("\(bpm) BPM") }
+        if genre != .auto { sourceParts.append(genre.rawValue) }
+        gtk_label_set_text(cast(sourceLabel), sourceParts.joined(separator: " · "))
         currentMove = move
         let prefix = tourIndex.map { "\($0 + 1)/\(tourCount)  " } ?? ""
         gtk_label_set_markup(cast(titleLabel), "<span size=\"x-large\" weight=\"bold\">\(markupEscaped(prefix + move.title))</span>")
-        gtk_label_set_text(cast(detail), manual == nil ? "\(mood.rawValue) · \(move.detail)" : move.detail)
+        let autoDetail = genre == .auto ? "\(mood.rawValue) · \(move.detail)" : "\(genre.rawValue) · \(mood.rawValue) · \(move.detail)"
+        gtk_label_set_text(cast(detail), manual == nil ? autoDetail : move.detail)
         let selected = Int32((manual.flatMap { DanceMove.allCases.firstIndex(of: $0) } ?? -1) + 1)
         if gtk_combo_box_get_active(cast(picker)) != selected {
             updatingPicker = true

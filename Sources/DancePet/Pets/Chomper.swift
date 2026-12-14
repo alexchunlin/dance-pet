@@ -119,14 +119,20 @@ final class Chomper: Pet {
         let chain = stalk.solve(socket: stalk.socket,
                                 target: CGPoint(x: 20 + lean + 6*(d.motion?.body.ribSlide ?? 0), y: 13 + Double(stemLength) + 6*(d.motion?.body.ribLift ?? 0)))
         // Rasterize both solved segments into the pixel grid, including near-horizontal bends.
+        let spinFrontal = d.move == .brightSpin ? (d.motion?.body.ribs.frontal ?? 1.0) : 1.0
         for (a, b) in [(chain.start, chain.joint), (chain.joint, chain.tip)] {
             let steps = max(1, Int(ceil(hypot(b.x-a.x, b.y-a.y)*2)))
             for i in 0...steps {
                 let t = Double(i) / Double(steps)
                 let x = Int((a.x+(b.x-a.x)*t).rounded()), y = Int((a.y+(b.y-a.y)*t).rounded())
                 cv.hline(x-2, x+1, y, outline)
-                cv.set(x-1, y, stemHi)
-                cv.set(x, y, stem)
+                if spinFrontal >= 0 {
+                    cv.set(x-1, y, stemHi)
+                    cv.set(x, y, stem)
+                } else {
+                    cv.set(x-1, y, stem)
+                    cv.set(x, y, stemHi)
+                }
             }
         }
 
@@ -140,8 +146,19 @@ final class Chomper: Pet {
         let rightLeaf = d.isAsleep ? leafDown : leaf(for: flutter)
         let leftLeaf = d.isAsleep ? leafDown : leaf(for: -flutter)
         leafGrip = CGPoint(x: (leafCenter+8)*5, y: (leafTop-1)*5)
-        cv.sprite(rightLeaf, x: leafCenter + 1, top: leafTop, palette: leafPalette)
-        cv.sprite(leftLeaf, x: leafCenter - 2, top: leafTop, mirror: true, palette: leafPalette)
+        if d.move == .brightSpin, let ribs = d.motion?.body.ribs {
+            let rightNear = ribs.lateral >= 0
+            if rightNear {
+                drawSpinningLeaf(leftLeaf, center: leafCenter, baseOffset: -2, step: -1, top: leafTop, frontal: ribs.frontal, palette: leafPalette, on: &cv)
+                drawSpinningLeaf(rightLeaf, center: leafCenter, baseOffset: 1, step: 1, top: leafTop, frontal: ribs.frontal, palette: leafPalette, on: &cv)
+            } else {
+                drawSpinningLeaf(rightLeaf, center: leafCenter, baseOffset: 1, step: 1, top: leafTop, frontal: ribs.frontal, palette: leafPalette, on: &cv)
+                drawSpinningLeaf(leftLeaf, center: leafCenter, baseOffset: -2, step: -1, top: leafTop, frontal: ribs.frontal, palette: leafPalette, on: &cv)
+            }
+        } else {
+            cv.sprite(rightLeaf, x: leafCenter + 1, top: leafTop, palette: leafPalette)
+            cv.sprite(leftLeaf, x: leafCenter - 2, top: leafTop, mirror: true, palette: leafPalette)
+        }
 
         let center = Int(chain.tip.x.rounded())
         let chin = Int(chain.tip.y.rounded()) - 1
@@ -191,6 +208,18 @@ final class Chomper: Pet {
         cv.hline(x-2,x+2,y,stemShade)
         cv.hline(x-1,x+1,y+1,stemHi)
         cv.set(x,y+2,stem)
+    }
+
+    private func drawSpinningLeaf(_ rows: [String], center: Int, baseOffset: Int, step: Int, top: Int,
+                                  frontal: Double, palette: [Character: UInt32], on cv: inout PixelCanvas) {
+        for (i, row) in rows.enumerated() {
+            for (j, ch) in row.enumerated() {
+                guard let c = palette[ch] else { continue }
+                let localX = Double(baseOffset + step * j)
+                let x = center + Int((localX * frontal).rounded())
+                cv.set(x, top - i, c)
+            }
+        }
     }
 
     private func leaf(for flutter: Double) -> [String] {
