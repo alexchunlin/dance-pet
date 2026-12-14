@@ -15,11 +15,7 @@ struct PartyBeat: Codable {
     let features: AudioFeatures
 
     private static func currentMediaTime() -> Double {
-        #if canImport(QuartzCore)
-        return CACurrentMediaTime()
-        #else
-        return ProcessInfo.processInfo.systemUptime
-        #endif
+        CACurrentMediaTime()
     }
 
     init(_ snapshot: AudioState.Snapshot) {
@@ -199,6 +195,21 @@ enum PartySprite {
             draw(g)
         }
         guard let img = g.makeImage(), let rgba = img.copyRGBA() else { return nil }
+        return encodePixels(rgba)
+    }
+
+    static func decode(_ data: Data) -> CGImage? {
+        guard let pixels = decodePixels(data) else { return nil }
+        return CGImage.fromRGBA(width: width, height: height, data: pixels)
+    }
+    #elseif os(Linux)
+    static func encode(draw: (CGContext) -> Void) -> Data? {
+        guard let g = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        g.scaleBy(x: CGFloat(width) / PetCanvas.size.width, y: CGFloat(height) / PetCanvas.size.height)
+        draw(g)
+        guard let rgba = g.copyRGBA() else { return nil }
         return encodePixels(rgba)
     }
 

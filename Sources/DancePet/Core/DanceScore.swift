@@ -71,6 +71,8 @@ struct DanceScore {
     private var firstStep = 0
     private var blendFrom: TrackedPose?
     private var lastReference: TrackedPose?
+    private var previousOutput: DanceMotion?
+    private var transitionBlendFrom: DanceMotion?
 
     mutating func advance(seconds: Double, beat: Bool, interval: Double, state d: DanceState) -> DanceMotion {
         if !initialized {
@@ -265,12 +267,28 @@ struct DanceScore {
         }
         m.phraseBeat = beatInPhrase
         m.applyPartyGesture(move)
+        if let from = transitionBlendFrom {
+            if beatInPhrase < 0.35 {
+                let blend = smoothstep(beatInPhrase / 0.35)
+                m.leftHand = mix(from.leftHand, m.leftHand, blend)
+                m.rightHand = mix(from.rightHand, m.rightHand, blend)
+                m.weight = from.weight + (m.weight - from.weight) * blend
+                m.lean = from.lean + (m.lean - from.lean) * blend
+                m.facing = from.facing + (m.facing - from.facing) * blend
+                m.sweep = from.sweep + (m.sweep - from.sweep) * blend
+                m.hinge = from.hinge + (m.hinge - from.hinge) * blend
+                m.dip = from.dip + (m.dip - from.dip) * blend
+            } else {
+                transitionBlendFrom = nil
+            }
+        }
         floorwork.advance(move: move, beat: beatInPhrase, reference: measured, delta: min(0.1, max(0, seconds))/max(0.20, interval), awake: d.awake)
         m.floorwork = floorwork
         body.advance(move: move, beat: Double(step-firstStep) + phase,
                      elapsedBeats: min(0.1, max(0, seconds)) / max(0.20, interval),
                      motion: m, dance: d)
         m.body = body
+        previousOutput = m
         return m
     }
 
@@ -292,6 +310,7 @@ struct DanceScore {
         if !initialized || move != d.move {
             firstStep = step
             blendFrom = lastReference
+            transitionBlendFrom = initialized ? previousOutput : nil
         }
         move = d.move
         // Read the upcoming beat before committing to a support foot. Once chosen,

@@ -1,5 +1,7 @@
 #if canImport(Darwin)
 import Darwin
+#elseif canImport(Glibc)
+import Glibc
 #elseif os(Windows)
 import CWinPlatform
 #endif
@@ -61,8 +63,8 @@ final class ClaudeActivity: AudioSource {
     private static func isProcessAlive(_ pid: Int32) -> Bool {
         #if os(Windows)
         return dpw_is_process_alive(pid)
-        #elseif canImport(Darwin)
-        return kill(pid, 0) == 0
+        #elseif canImport(Darwin) || canImport(Glibc)
+        return kill(pid, 0) == 0 || errno == EPERM
         #else
         return false
         #endif

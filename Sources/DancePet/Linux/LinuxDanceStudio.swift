@@ -5,7 +5,9 @@ import CGtk
 import Foundation
 
 final class LinuxDanceStudio {
-    private let window: Widget
+    private var window: Widget?
+    private let sourceLabel: Widget
+    private let localSource: String
     private let picker: Widget
     private let titleLabel: Widget
     private let detail: Widget
@@ -16,23 +18,33 @@ final class LinuxDanceStudio {
     private let tour: ([DanceMove]) -> Void
     private let meters = ["Kick", "Snare", "Hi-hat", "Bass", "Vocal estimate", "Treble", "Onset", "Brightness"]
 
-    var isVisible: Bool { gtk_widget_get_visible(window) != 0 }
+    var isVisible: Bool { window.map { gtk_widget_get_visible($0) != 0 } ?? false }
+
+    deinit {
+        if let window {
+            gtk_widget_destroy(window)
+        }
+    }
 
     init(simulated: Bool, select: @escaping (DanceMove?) -> Void, tour: @escaping ([DanceMove]) -> Void) {
+        localSource = simulated ? "Simulated audio • silent preview" : "System audio"
         selectMove = select
         self.tour = tour
-        window = gtk_window_new(GTK_WINDOW_TOPLEVEL)
+        let win = gtk_window_new(GTK_WINDOW_TOPLEVEL)!
+        window = win
+        sourceLabel = gtk_label_new(localSource)
         picker = gtk_combo_box_text_new()
         titleLabel = gtk_label_new("")
         detail = gtk_label_new("")
 
-        let w: UnsafeMutablePointer<GtkWindow> = cast(window)
+        let w: UnsafeMutablePointer<GtkWindow> = cast(win)
         gtk_window_set_title(w, "Dance Studio")
         gtk_window_set_default_size(w, 372, 500)
         gtk_window_set_keep_above(w, 1)
         gtk_window_set_position(w, GTK_WIN_POS_CENTER)
         // Closing hides the panel so it can be opened again from the menu.
-        onEvent(window, "delete-event") { [window] _ in gtk_widget_hide(window); return true }
+        onEvent(win, "delete-event") { [win] _ in gtk_widget_hide(win); return true }
+        onSignal(win, "destroy") { [weak self] in self?.window = nil }
 
         let body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10)!
         gtk_container_set_border_width(cast(body), 18)
@@ -64,11 +76,11 @@ final class LinuxDanceStudio {
         gtk_label_set_max_width_chars(cast(detail), 44)
         gtk_widget_set_size_request(detail, -1, 32)
         add(leftAligned(detail))
-        row([button("Watch dancer reference ↗") { [unowned self] in watchReference() }])
+        row([button("Watch dancer reference ↗") { [weak self] in self?.watchReference() }])
         row([button("Tour turns & hips") { tour([.brightSpin, .twerk, .bodyWave, .houseJack, .runningMan]) },
              button("Tour isolations") { tour([.brightSpin, .chestHit, .ribSlide, .fresno, .boogalooRoll, .downLock]) }])
         row([button("Tour party & breaking") { tour(DanceMove.partyTour) }])
-        add(leftAligned(gtk_label_new(simulated ? "Simulated audio • silent preview" : "System audio")))
+        add(leftAligned(sourceLabel))
 
         let grid = gtk_grid_new()!
         gtk_grid_set_row_spacing(cast(grid), 6)
@@ -82,26 +94,28 @@ final class LinuxDanceStudio {
             bars.append(bar)
         }
         add(grid)
-        gtk_container_add(cast(window), body)
+        gtk_container_add(cast(win), body)
 
-        onSignal(picker, "changed") { [unowned self] in
-            guard !updatingPicker else { return }
-            let index = Int(gtk_combo_box_get_active(cast(picker))) - 1
-            selectMove(index >= 0 ? DanceMove.allCases[index] : nil)
+        onSignal(picker, "changed") { [weak self] in
+            guard let self, !self.updatingPicker else { return }
+            let index = Int(gtk_combo_box_get_active(cast(self.picker))) - 1
+            self.selectMove(index >= 0 ? DanceMove.allCases[index] : nil)
         }
     }
 
     func present() {
+        guard let window else { return }
         gtk_widget_show_all(window)
         gtk_window_present(cast(window))
     }
 
     private func watchReference() {
-        guard let phrase = MotionLibrary.phrases[currentMove] else { return }
+        guard let window, let phrase = MotionLibrary.phrases[currentMove] else { return }
         gtk_show_uri_on_window(cast(window), phrase.sourceURL.absoluteString, UInt32(GDK_CURRENT_TIME), nil)
     }
 
-    func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot) {
+    func refresh(move: DanceMove, manual: DanceMove?, tourIndex: Int?, tourCount: Int, mood: MusicMood, frame: AudioState.Snapshot, visiting: Bool = false) {
+        gtk_label_set_text(cast(sourceLabel), visiting ? "Party host’s audio" : localSource)
         currentMove = move
         let prefix = tourIndex.map { "\($0 + 1)/\(tourCount)  " } ?? ""
         gtk_label_set_markup(cast(titleLabel), "<span size=\"x-large\" weight=\"bold\">\(markupEscaped(prefix + move.title))</span>")

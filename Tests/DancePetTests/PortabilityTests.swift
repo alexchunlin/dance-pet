@@ -5,6 +5,8 @@ import Foundation
 #endif
 #if os(Windows)
 import ucrt
+#elseif canImport(Glibc)
+import Glibc
 #endif
 import XCTest
 @testable import DancePet
@@ -28,7 +30,7 @@ final class PortabilityTests: XCTestCase {
                 let image = try XCTUnwrap(PartySprite.decode(encoded), "Failed to decode \(type.id) in pose \(poseName)")
                 #if canImport(Cocoa)
                 let rgba = try XCTUnwrap(image.dataProvider?.data) as Data
-                #elseif os(Windows)
+                #elseif os(Windows) || os(Linux)
                 let rgba = try XCTUnwrap(image.copyRGBA())
                 #endif
 

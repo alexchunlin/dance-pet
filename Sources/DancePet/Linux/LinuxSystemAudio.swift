@@ -8,7 +8,6 @@ import Foundation
 
 final class SystemAudio: AudioSource {
     let state = AudioState()
-    private let analyzer = AudioAnalyzer()
     private let lock = NSLock()
     private var currentStatus = CaptureStatus.starting
     private var generation = 0
@@ -53,6 +52,7 @@ final class SystemAudio: AudioSource {
     }
 
     private func capture(run: Int) {
+        let analyzer = AudioAnalyzer()
         let frames = Self.framesPerRead
         var samples = [Float](repeating: 0, count: frames * 2)
         while isCurrent(run) {
@@ -63,15 +63,21 @@ final class SystemAudio: AudioSource {
             var error: Int32 = 0
             guard let stream = pa_simple_new(nil, "Dance Pet", PA_STREAM_RECORD, device, "Listening for beats",
                                              &spec, nil, &attr, &error) else {
+                guard isCurrent(run) else { break }
                 setStatus(.failed(String(cString: pa_strerror(error))))
                 Thread.sleep(forTimeInterval: 3)
                 continue
+            }
+            guard isCurrent(run) else {
+                pa_simple_free(stream)
+                break
             }
             setStatus(.listening)
             while isCurrent(run) {
                 let ok = samples.withUnsafeMutableBytes { buffer in
                     pa_simple_read(stream, buffer.baseAddress, buffer.count, &error) == 0
                 }
+                guard isCurrent(run) else { break }
                 guard ok else {
                     setStatus(.failed(String(cString: pa_strerror(error))))
                     break

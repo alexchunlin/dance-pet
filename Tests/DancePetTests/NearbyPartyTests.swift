@@ -171,7 +171,7 @@ final class NearbyPartyTests: XCTestCase {
             let image = try XCTUnwrap(PartySprite.decode(bytes))
             #if canImport(Cocoa)
             let data = try XCTUnwrap(image.dataProvider?.data) as Data
-            #elseif os(Windows)
+            #elseif os(Windows) || os(Linux)
             let data = try XCTUnwrap(image.copyRGBA())
             #endif
             let alpha = stride(from: 3, to: data.count, by: 4).map { data[$0] }

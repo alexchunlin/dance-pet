@@ -8,13 +8,14 @@ import ucrt
 
 /// Turns audio measurements into a smooth dance state every frame.
 final class DanceEngine {
-    private let t0 = CACurrentMediaTime()
+    private let t0: Double
     private var lastBeats = 0
     private var beatCount = 0
     private var lastBeatTime = -10.0
     private var lastDetectedBeatTime = -10.0
     private let previewInterval = 0.55
     private var interval = 0.5
+    private var beatIntervals: [Double] = []
     private var strength = 0.0
     private var side = 1.0
     private var awake = 0.0
@@ -23,18 +24,22 @@ final class DanceEngine {
     private var score = DanceScore()
 
     /// nil follows the music. A fixed choice has a built-in beat when audio is silent.
-    var manualMove: DanceMove? { didSet { director.cancelTransition() } }
+    var manualMove: DanceMove? { didSet { director.cancelTransition(); moodSwitchPending = false } }
     private(set) var director = MusicDirector()
     private var move: DanceMove = .chillSway
     private var moveStartedAt = -1.0
     private var moveStartedOnBeat = 0
+    private var moodSwitchPending = false
 
     private(set) var current = DanceState(time: 0, level: 0, awake: 0, beatCount: 0, sinceBeat: 10,
                                           beatInterval: 0.5, beatStrength: 0, side: 1, sinceBoop: 10)
 
+    init(startTime: Double = CACurrentMediaTime()) {
+        self.t0 = startTime
+    }
+
     /// Advances one frame. Returns true if a beat landed on this frame.
-    func update(_ s: AudioState.Snapshot, allowDance: Bool = true) -> Bool {
-        let clock = CACurrentMediaTime()
+    func update(_ s: AudioState.Snapshot, allowDance: Bool = true, at clock: Double = CACurrentMediaTime()) -> Bool {
         let now = clock - t0
         let hearing = allowDance && clock - s.lastAudio < 1.5
         let previewing = allowDance && !hearing && manualMove != nil
@@ -72,13 +77,18 @@ final class DanceEngine {
 
         if !allowDance { awake = 0 }
 
+        let previousMood = director.mood
         director.listen(incoming, seconds: now - current.time, interval: interval)
+        if director.mood != previousMood {
+            moodSwitchPending = !director.mood.repertoire.contains(move)
+        }
         if let manualMove {
+            moodSwitchPending = false
             select(manualMove, at: now)
         } else if hearing && director.mood == .chill && now - lastBeatTime > 2*interval
                     && !MusicMood.chill.repertoire.contains(move) {
             select(.chillSway, at: now)
-        } else if hearing && beat && beatCount - moveStartedOnBeat >= director.phraseBeats {
+        } else if hearing && beat && (beatCount - moveStartedOnBeat >= director.phraseBeats || moodSwitchPending) {
             select(director.next(after: move, audio: audio), at: now)
         }
 
@@ -97,6 +107,7 @@ final class DanceEngine {
     }
 
     private func select(_ next: DanceMove, at time: Double) {
+        moodSwitchPending = false
         guard next != move else { return }
         move = next
         moveStartedAt = time
@@ -105,10 +116,26 @@ final class DanceEngine {
 
     private func learnTempo(at time: Double) {
         let elapsed = time - lastDetectedBeatTime
-        if elapsed > 0.25 && elapsed < 1.5 {
-            interval = interval * 0.7 + elapsed * 0.3
-        }
         lastDetectedBeatTime = time
+        if elapsed >= 4.0 {
+            beatIntervals.removeAll(keepingCapacity: true)
+            return
+        }
+        guard elapsed >= 0.20 && elapsed < 2.4 else { return }
+        var folded = elapsed
+        while folded > 0.75 { folded *= 0.5 }
+        while folded < 0.33 { folded *= 2.0 }
+        if folded * 0.5 >= 0.33 && abs(folded * 0.5 - interval) <= interval * 0.18 {
+            folded *= 0.5
+        } else if folded * 2.0 <= 0.75 && abs(folded * 2.0 - interval) <= interval * 0.18 {
+            folded *= 2.0
+        }
+        beatIntervals.append(folded)
+        if beatIntervals.count > 8 { beatIntervals.removeFirst() }
+        let sorted = beatIntervals.sorted()
+        let mid = sorted.count / 2
+        let median = sorted.count.isMultiple(of: 2) ? (sorted[mid - 1] + sorted[mid]) * 0.5 : sorted[mid]
+        interval = interval * 0.75 + median * 0.25
     }
 
     private func register(_ now: Double, amp: Double) {

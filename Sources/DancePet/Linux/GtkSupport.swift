@@ -14,28 +14,46 @@ func cast<T, U>(_ pointer: UnsafeMutablePointer<U>?) -> UnsafeMutablePointer<T> 
     cast(UnsafeMutableRawPointer(pointer))
 }
 
-/// Keeps signal closures alive for as long as the app runs.
-private var handlers: [AnyObject] = []
+/// Non-generic base so C destroy-notify callbacks can release any signal handler box without leaking.
+private class HandlerBox {}
 
-private final class Handler<Arguments> {
+private final class Handler<Arguments>: HandlerBox {
     let body: (Arguments) -> Int32
     init(_ body: @escaping (Arguments) -> Int32) { self.body = body }
 }
 
+private let releaseClosureBox: GClosureNotify = { data, _ in
+    guard let data else { return }
+    Unmanaged<HandlerBox>.fromOpaque(data).release()
+}
+
+private let releaseDestroyBox: GDestroyNotify = { data in
+    guard let data else { return }
+    Unmanaged<HandlerBox>.fromOpaque(data).release()
+}
+
 private func connect<Arguments>(_ object: UnsafeMutableRawPointer?, _ signal: String,
                                 _ trampoline: GCallback, _ body: @escaping (Arguments) -> Int32) {
-    let handler = Handler(body)
-    handlers.append(handler)
+    let handler: HandlerBox = Handler(body)
     // Older GLib headers import GConnectFlags as a plain integer and newer ones as an option set; both are
     // four bytes, so reinterpreting zero (no flags) compiles against either.
     let noFlags = unsafeBitCast(UInt32(0), to: GConnectFlags.self)
-    g_signal_connect_data(object, signal, trampoline, Unmanaged.passUnretained(handler).toOpaque(), nil, noFlags)
+    let retained = Unmanaged.passRetained(handler).toOpaque()
+    let id = g_signal_connect_data(
+        object, signal, trampoline,
+        retained,
+        releaseClosureBox,
+        noFlags
+    )
+    if id == 0 {
+        Unmanaged<HandlerBox>.fromOpaque(retained).release()
+    }
 }
 
 /// A signal with no arguments besides the sender, such as "clicked", "activate" or "changed".
 func onSignal<T>(_ object: UnsafeMutablePointer<T>?, _ signal: String, _ body: @escaping () -> Void) {
     let trampoline: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void = { _, data in
-        Unmanaged<Handler<Void>>.fromOpaque(data!).takeUnretainedValue().body(())
+        _ = (Unmanaged<HandlerBox>.fromOpaque(data!).takeUnretainedValue() as! Handler<Void>).body(())
     }
     connect(UnsafeMutableRawPointer(object), signal, unsafeBitCast(trampoline, to: GCallback.self)) { (_: Void) in body(); return 0 }
 }
@@ -44,30 +62,38 @@ func onSignal<T>(_ object: UnsafeMutablePointer<T>?, _ signal: String, _ body: @
 func onEvent<T>(_ object: UnsafeMutablePointer<T>?, _ signal: String,
                 _ body: @escaping (UnsafeMutableRawPointer?) -> Bool) {
     let trampoline: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Int32 = { _, argument, data in
-        Unmanaged<Handler<UnsafeMutableRawPointer?>>.fromOpaque(data!).takeUnretainedValue().body(argument)
+        (Unmanaged<HandlerBox>.fromOpaque(data!).takeUnretainedValue() as! Handler<UnsafeMutableRawPointer?>).body(argument)
     }
     connect(UnsafeMutableRawPointer(object), signal, unsafeBitCast(trampoline, to: GCallback.self)) { argument in body(argument) ? 1 : 0 }
 }
 
 /// Calls `body` every `milliseconds` on the GTK main loop.
 func every(milliseconds: UInt32, _ body: @escaping () -> Void) {
-    let handler = Handler<Void> { body(); return 1 }
-    handlers.append(handler)
-    let trampoline: @convention(c) (UnsafeMutableRawPointer?) -> Int32 = { data in
-        Unmanaged<Handler<Void>>.fromOpaque(data!).takeUnretainedValue().body(())
+    let handler: HandlerBox = Handler<Void> { body(); return 1 }
+    let trampoline: GSourceFunc = { data in
+        (Unmanaged<HandlerBox>.fromOpaque(data!).takeUnretainedValue() as! Handler<Void>).body(())
     }
-    g_timeout_add(milliseconds, unsafeBitCast(trampoline, to: GSourceFunc.self), Unmanaged.passUnretained(handler).toOpaque())
+    g_timeout_add_full(
+        G_PRIORITY_DEFAULT, milliseconds,
+        trampoline,
+        Unmanaged.passRetained(handler).toOpaque(),
+        releaseDestroyBox
+    )
 }
 
 /// Calls `body` when the process gets SIGINT or SIGTERM, on the GTK main loop.
 func onTerminate(_ body: @escaping () -> Void) {
     for signal in [SIGINT, SIGTERM] {
-        let handler = Handler<Void> { body(); return 0 }
-        handlers.append(handler)
-        let trampoline: @convention(c) (UnsafeMutableRawPointer?) -> Int32 = { data in
-            Unmanaged<Handler<Void>>.fromOpaque(data!).takeUnretainedValue().body(())
+        let handler: HandlerBox = Handler<Void> { body(); return 0 }
+        let trampoline: GSourceFunc = { data in
+            (Unmanaged<HandlerBox>.fromOpaque(data!).takeUnretainedValue() as! Handler<Void>).body(())
         }
-        g_unix_signal_add(signal, unsafeBitCast(trampoline, to: GSourceFunc.self), Unmanaged.passUnretained(handler).toOpaque())
+        g_unix_signal_add_full(
+            G_PRIORITY_DEFAULT, signal,
+            trampoline,
+            Unmanaged.passRetained(handler).toOpaque(),
+            releaseDestroyBox
+        )
     }
 }
 

@@ -1,5 +1,7 @@
 #if canImport(Darwin)
 import Darwin
+#elseif canImport(Glibc)
+import Glibc
 #elseif os(Windows)
 import WinSDK
 #endif
@@ -18,7 +20,7 @@ final class ClaudeActivityTests: XCTestCase {
             try record.write(to: directory.appendingPathComponent("\(pid).json"), options: .atomic)
         }
 
-        #if canImport(Darwin)
+        #if canImport(Darwin) || canImport(Glibc)
         let selfPID = getpid()
         let parentPID = getppid()
         try write(selfPID, "busy")

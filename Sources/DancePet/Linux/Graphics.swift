@@ -90,11 +90,13 @@ class NSColor {
     static let white = NSColor(white: 1, alpha: 1)
     static let black = NSColor(white: 0, alpha: 1)
     static let clear = NSColor(white: 0, alpha: 0)
+    static let systemPink = NSColor(srgbRed: 1.0, green: 0.176, blue: 0.333, alpha: 1)
+    static let systemGreen = NSColor(srgbRed: 0.204, green: 0.780, blue: 0.349, alpha: 1)
 }
 
 /// Font weights accepted by `Draw.text`.
 enum NSFont {
-    enum Weight { case regular, semibold, bold }
+    enum Weight { case regular, medium, semibold, bold }
 }
 
 // MARK: - Drawing context
@@ -107,7 +109,7 @@ enum CGColorSpace {}
 enum CGImageAlphaInfo: UInt32 { case premultipliedLast = 1 }
 func CGColorSpaceCreateDeviceRGB() -> CGColorSpace? { nil }
 
-/// A finished bitmap from `CGContext.makeImage()`.
+/// A finished bitmap from `CGContext.makeImage()`, PNG file, or RGBA pixel buffer.
 final class CGImage {
     let surface: OpaquePointer
     let width: Int, height: Int
@@ -115,6 +117,65 @@ final class CGImage {
         (self.surface, self.width, self.height) = (surface, width, height)
     }
     deinit { cairo_surface_destroy(surface) }
+
+    /// Loads a PNG file into a Cairo image surface.
+    static func fromPNG(url: URL) -> CGImage? {
+        guard let surface = cairo_image_surface_create_from_png(url.path) else { return nil }
+        guard cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS else {
+            cairo_surface_destroy(surface)
+            return nil
+        }
+        let width = Int(cairo_image_surface_get_width(surface))
+        let height = Int(cairo_image_surface_get_height(surface))
+        guard width > 0, height > 0 else {
+            cairo_surface_destroy(surface)
+            return nil
+        }
+        return CGImage(surface: surface, width: width, height: height)
+    }
+
+    /// Creates a Cairo `CAIRO_FORMAT_ARGB32` image from tightly-packed premultiplied RGBA8 wire bytes.
+    static func fromRGBA(width: Int, height: Int, data: Data) -> CGImage? {
+        guard width > 0, height > 0, data.count == width * height * 4 else { return nil }
+        guard let surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, Int32(width), Int32(height)) else {
+            return nil
+        }
+        guard cairo_surface_status(surface) == CAIRO_STATUS_SUCCESS else {
+            cairo_surface_destroy(surface)
+            return nil
+        }
+        cairo_surface_flush(surface)
+        guard let dstPtr = cairo_image_surface_get_data(surface) else {
+            cairo_surface_destroy(surface)
+            return nil
+        }
+        let stride = Int(cairo_image_surface_get_stride(surface))
+        data.withUnsafeBytes { raw in
+            guard let src = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            for y in 0..<height {
+                let dstRow = UnsafeMutableRawPointer(dstPtr)
+                    .advanced(by: y * stride)
+                    .assumingMemoryBound(to: UInt32.self)
+                let srcRowOffset = y * width * 4
+                for x in 0..<width {
+                    let i = srcRowOffset + x * 4
+                    let r = UInt32(src[i])
+                    let g = UInt32(src[i + 1])
+                    let b = UInt32(src[i + 2])
+                    let a = UInt32(src[i + 3])
+                    // Cairo ARGB32 stores each pixel as a native-endian 32-bit 0xAARRGGBB word (BGRA on little-endian).
+                    dstRow[x] = (a << 24) | (r << 16) | (g << 8) | b
+                }
+            }
+        }
+        cairo_surface_mark_dirty(surface)
+        return CGImage(surface: surface, width: width, height: height)
+    }
+
+    /// Exports this Cairo image surface as tightly-packed premultiplied RGBA8 bytes.
+    func copyRGBA() -> Data? {
+        CGContext.copyRGBA(from: surface, width: width, height: height)
+    }
 }
 
 /// A CoreGraphics-style context drawing through cairo.
@@ -124,7 +185,8 @@ final class CGContext {
     private let size: (width: Int, height: Int)
     private var fill = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
     private var stroke = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-    private var saved: [(CGColor, CGColor, CGInterpolationQuality)] = []
+    private var alpha: CGFloat = 1
+    private var saved: [(CGColor, CGColor, CGInterpolationQuality, CGFloat)] = []
     var interpolationQuality = CGInterpolationQuality.default
     var width: Int { size.width }
     var height: Int { size.height }
@@ -142,7 +204,12 @@ final class CGContext {
     /// An offscreen RGBA bitmap, like CoreGraphics' bitmap contexts. The arguments after the size are ignored.
     init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int,
           space: CGColorSpace?, bitmapInfo: UInt32) {
-        guard let s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, Int32(width), Int32(height)) else { return nil }
+        guard width > 0, height > 0,
+              let s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, Int32(width), Int32(height)) else { return nil }
+        guard cairo_surface_status(s) == CAIRO_STATUS_SUCCESS else {
+            cairo_surface_destroy(s)
+            return nil
+        }
         surface = s
         size = (width, height)
         cairo = cairo_create(s)
@@ -157,17 +224,24 @@ final class CGContext {
 
     func saveGState() {
         cairo_save(cairo)
-        saved.append((fill, stroke, interpolationQuality))
+        saved.append((fill, stroke, interpolationQuality, alpha))
     }
 
     func restoreGState() {
         cairo_restore(cairo)
-        if let last = saved.popLast() { (fill, stroke, interpolationQuality) = last }
+        if let last = saved.popLast() { (fill, stroke, interpolationQuality, alpha) = last }
     }
 
     func setFillColor(_ color: CGColor) { fill = color }
     func setStrokeColor(_ color: CGColor) { stroke = color }
+    func setAlpha(_ value: CGFloat) { alpha = max(0, min(1, value)) }
     func setLineWidth(_ width: CGFloat) { cairo_set_line_width(cairo, width) }
+
+    func clip(to rect: CGRect) {
+        cairo_new_path(cairo)
+        cairo_rectangle(cairo, rect.minX, rect.minY, rect.width, rect.height)
+        cairo_clip(cairo)
+    }
 
     func setLineCap(_ cap: CGLineCap) {
         cairo_set_line_cap(cairo, cap == .round ? CAIRO_LINE_CAP_ROUND : cap == .square ? CAIRO_LINE_CAP_SQUARE : CAIRO_LINE_CAP_BUTT)
@@ -229,7 +303,7 @@ final class CGContext {
         cairo_restore(cairo)
     }
 
-    private func use(_ c: CGColor) { cairo_set_source_rgba(cairo, c.red, c.green, c.blue, c.alpha) }
+    private func use(_ c: CGColor) { cairo_set_source_rgba(cairo, c.red, c.green, c.blue, c.alpha * alpha) }
 
     func fillPath() { use(fill); cairo_fill(cairo) }
     func strokePath() { use(stroke); cairo_stroke(cairo) }
@@ -271,8 +345,38 @@ final class CGContext {
         return CGImage(surface: copy, width: size.width, height: size.height)
     }
 
+    /// Exports an offscreen bitmap context as tightly-packed premultiplied RGBA8 bytes.
+    func copyRGBA() -> Data? {
+        guard let surface else { return nil }
+        return Self.copyRGBA(from: surface, width: size.width, height: size.height)
+    }
+
+    fileprivate static func copyRGBA(from surface: OpaquePointer, width: Int, height: Int) -> Data? {
+        guard width > 0, height > 0 else { return nil }
+        cairo_surface_flush(surface)
+        guard let srcPtr = cairo_image_surface_get_data(surface) else { return nil }
+        let stride = Int(cairo_image_surface_get_stride(surface))
+        var out = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height {
+            let row = UnsafeRawPointer(srcPtr)
+                .advanced(by: y * stride)
+                .assumingMemoryBound(to: UInt32.self)
+            let rowOffset = y * width * 4
+            for x in 0..<width {
+                let px = row[x]
+                let idx = rowOffset + x * 4
+                out[idx] = UInt8((px >> 16) & 0xFF)
+                out[idx + 1] = UInt8((px >> 8) & 0xFF)
+                out[idx + 2] = UInt8(px & 0xFF)
+                out[idx + 3] = UInt8((px >> 24) & 0xFF)
+            }
+        }
+        return Data(out)
+    }
+
     /// Draws a bitmap upright into `rect`.
     func draw(_ image: CGImage, in rect: CGRect) {
+        guard image.width > 0, image.height > 0, rect.width > 0, rect.height > 0, alpha > 0 else { return }
         cairo_save(cairo)
         cairo_translate(cairo, rect.minX, rect.maxY)
         cairo_scale(cairo, rect.width / CGFloat(image.width), -rect.height / CGFloat(image.height))
@@ -280,8 +384,30 @@ final class CGContext {
         if interpolationQuality == .none {
             cairo_pattern_set_filter(cairo_get_source(cairo), CAIRO_FILTER_NEAREST)
         }
+        cairo_new_path(cairo)
         cairo_rectangle(cairo, 0, 0, Double(image.width), Double(image.height))
-        cairo_fill(cairo)
+        cairo_clip(cairo)
+        cairo_paint_with_alpha(cairo, alpha)
+        cairo_restore(cairo)
+    }
+
+    /// Draws a sub-rectangle (in top-down image pixel coordinates) upright into `dst` (Y-up canvas coordinates).
+    func drawSprite(_ image: CGImage, in dst: CGRect, from srcTopDown: CGRect, alpha spriteAlpha: CGFloat) {
+        let effectiveAlpha = max(0, min(1, spriteAlpha * alpha))
+        guard effectiveAlpha > 0,
+              srcTopDown.width > 0, srcTopDown.height > 0,
+              dst.width > 0, dst.height > 0 else { return }
+        cairo_save(cairo)
+        cairo_new_path(cairo)
+        cairo_rectangle(cairo, dst.minX, dst.minY, dst.width, dst.height)
+        cairo_clip(cairo)
+        cairo_translate(cairo, dst.minX, dst.maxY)
+        cairo_scale(cairo, dst.width / srcTopDown.width, -dst.height / srcTopDown.height)
+        cairo_set_source_surface(cairo, image.surface, -srcTopDown.minX, -srcTopDown.minY)
+        if interpolationQuality == .none {
+            cairo_pattern_set_filter(cairo_get_source(cairo), CAIRO_FILTER_NEAREST)
+        }
+        cairo_paint_with_alpha(cairo, effectiveAlpha)
         cairo_restore(cairo)
     }
 

@@ -15,10 +15,20 @@ typealias PartyNativeSocket = SOCKET
 typealias PartySockLen = Int32
 private let partyInvalidSocket: PartyNativeSocket = ~SOCKET(0)
 private let partyFIONBIO: Int32 = Int32(bitPattern: 0x8004_667E)
+private let partySockStream: Int32 = SOCK_STREAM
+private let partySockDgram: Int32 = SOCK_DGRAM
+#elseif os(Linux)
+typealias PartyNativeSocket = Int32
+typealias PartySockLen = socklen_t
+private let partyInvalidSocket: PartyNativeSocket = -1
+private let partySockStream: Int32 = Int32(SOCK_STREAM.rawValue)
+private let partySockDgram: Int32 = Int32(SOCK_DGRAM.rawValue)
 #else
 typealias PartyNativeSocket = Int32
 typealias PartySockLen = socklen_t
 private let partyInvalidSocket: PartyNativeSocket = -1
+private let partySockStream: Int32 = SOCK_STREAM
+private let partySockDgram: Int32 = SOCK_DGRAM
 #endif
 
 private enum PartySocketRuntime {
@@ -51,7 +61,7 @@ private enum PartySocketRuntime {
         #if os(Windows)
         _ = shutdown(fd, SD_BOTH)
         #else
-        _ = shutdown(fd, SHUT_RDWR)
+        _ = shutdown(fd, Int32(SHUT_RDWR))
         #endif
     }
 
@@ -253,9 +263,9 @@ enum PartyAddress {
             var cur: UnsafeMutablePointer<ifaddrs>? = first
             while let ptr = cur {
                 let ifa = ptr.pointee
-                let flags = Int32(ifa.ifa_flags)
-                let isUp = (flags & IFF_UP) != 0
-                let isLoopback = (flags & IFF_LOOPBACK) != 0
+                let flags = Int(ifa.ifa_flags)
+                let isUp = (flags & Int(IFF_UP)) != 0
+                let isLoopback = (flags & Int(IFF_LOOPBACK)) != 0
                 if isUp, !isLoopback, let sa = ifa.ifa_addr, sa.pointee.sa_family == sa_family_t(AF_INET) {
                     let sin = sa.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
                     let ip = ipv4String(from: sin.sin_addr)
@@ -284,7 +294,7 @@ enum PartyAddress {
         #endif
 
         // Portable fallback (also primary path on Windows): query OS routing table via non-transmitting UDP connect.
-        let fd = socket(AF_INET, SOCK_DGRAM, 0)
+        let fd = socket(AF_INET, partySockDgram, 0)
         guard fd != partyInvalidSocket else { return nil }
         defer { PartySocketRuntime.closeHandle(fd) }
         var probe = makeSockAddrIn(bytes: [10, 255, 255, 254], port: 41234)
@@ -489,7 +499,7 @@ final class PartyTCPSocket {
         guard let v4Bytes = PartyAddress.parseIPv4(bindAddress) else {
             throw PartyNetworkError.bindFailed
         }
-        let rawFD = socket(AF_INET, SOCK_STREAM, 0)
+        let rawFD = socket(AF_INET, partySockStream, 0)
         guard rawFD != partyInvalidSocket else { throw PartyNetworkError.socketFailed }
         let wrapped = PartyTCPSocket(fd: rawFD)
         #if !os(Windows)
@@ -571,7 +581,7 @@ final class PartyTCPSocket {
         }
 
         let isV6 = PartyAddress.parseIPv4(host) == nil
-        let rawFD = socket(isV6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0)
+        let rawFD = socket(isV6 ? AF_INET6 : AF_INET, partySockStream, 0)
         guard rawFD != partyInvalidSocket else { throw PartyNetworkError.socketFailed }
         let wrapped = PartyTCPSocket(fd: rawFD)
         wrapped.setNonBlocking(true)
@@ -711,6 +721,8 @@ final class PartyTCPSocket {
                 guard let base = raw.baseAddress else { return -1 }
                 #if os(Windows)
                 return Int(send(current, base.assumingMemoryBound(to: CChar.self), Int32(raw.count), 0))
+                #elseif os(Linux)
+                return send(current, base, raw.count, Int32(MSG_NOSIGNAL))
                 #else
                 return send(current, base, raw.count, 0)
                 #endif
@@ -730,7 +742,7 @@ final class PartyTCPSocket {
                 #if os(Windows)
                 return Int(recv(current, raw.baseAddress!.assumingMemoryBound(to: CChar.self), 1, MSG_PEEK))
                 #else
-                return recv(current, raw.baseAddress!, 1, MSG_PEEK)
+                return recv(current, raw.baseAddress!, 1, Int32(MSG_PEEK))
                 #endif
             }
             if n == 0 { return true }
@@ -848,11 +860,11 @@ private final class PartyDiscoveryBeacon {
         queue.async { [weak self] in
             guard let self, !self.running else { return }
             self.running = true
-            let sock = socket(AF_INET, SOCK_DGRAM, 0)
+            let sock = socket(AF_INET, partySockDgram, 0)
             guard sock != partyInvalidSocket else { return }
             self.fd = sock
             // IP_MULTICAST_TTL = 1 keeps beacons strictly on the local Wi-Fi subnet.
-            #if os(Windows)
+            #if os(Windows) || os(Linux)
             _ = PartySocketRuntime.setOption(sock, level: Int32(IPPROTO_IP), name: IP_MULTICAST_TTL, value: Int32(1))
             #else
             _ = PartySocketRuntime.setOption(sock, level: Int32(IPPROTO_IP), name: IP_MULTICAST_TTL, value: UInt8(1))
@@ -886,6 +898,8 @@ private final class PartyDiscoveryBeacon {
                     #if os(Windows)
                     _ = sendto(currentFD, base.assumingMemoryBound(to: CChar.self), Int32(raw.count), 0,
                                sa, Int32(MemoryLayout<sockaddr_in>.size))
+                    #elseif os(Linux)
+                    _ = sendto(currentFD, base, raw.count, Int32(MSG_NOSIGNAL), sa, socklen_t(MemoryLayout<sockaddr_in>.size))
                     #else
                     _ = sendto(currentFD, base, raw.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
                     #endif
@@ -1047,11 +1061,11 @@ final class PartyDiscoveryBrowser {
     }
 
     private func runLoop() {
-        let sock = socket(AF_INET, SOCK_DGRAM, 0)
+        let sock = socket(AF_INET, partySockDgram, 0)
         guard sock != partyInvalidSocket else { return }
 
         _ = PartySocketRuntime.setOption(sock, level: SOL_SOCKET, name: SO_REUSEADDR, value: Int32(1))
-        #if canImport(Darwin)
+        #if canImport(Darwin) || os(Linux)
         _ = PartySocketRuntime.setOption(sock, level: SOL_SOCKET, name: SO_REUSEPORT, value: Int32(1))
         #endif
 
