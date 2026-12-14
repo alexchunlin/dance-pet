@@ -58,6 +58,7 @@ void dpw_path_destroy(dpw_path_t* p);
 void dpw_path_move_to(dpw_path_t* p, float x, float y);
 void dpw_path_line_to(dpw_path_t* p, float x, float y);
 void dpw_path_quad_to(dpw_path_t* p, float cx, float cy, float x, float y);
+void dpw_path_cubic_to(dpw_path_t* p, float c1x, float c1y, float c2x, float c2y, float x, float y);
 void dpw_path_close(dpw_path_t* p);
 void dpw_canvas_fill_path(dpw_canvas_t* c, dpw_path_t* p, uint32_t argb);
 void dpw_canvas_stroke_path(

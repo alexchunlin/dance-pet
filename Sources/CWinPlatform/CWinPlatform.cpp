@@ -524,6 +524,19 @@ void dpw_path_quad_to(dpw_path_t* p, float cx, float cy, float x, float y) {
     p->curY = y;
 }
 
+void dpw_path_cubic_to(dpw_path_t* p, float c1x, float c1y, float c2x, float c2y, float x, float y) {
+    if (!p || !p->path) {
+        return;
+    }
+    if (!p->hasCurrent) {
+        dpw_path_move_to(p, x, y);
+        return;
+    }
+    p->path->AddBezier(p->curX, p->curY, c1x, c1y, c2x, c2y, x, y);
+    p->curX = x;
+    p->curY = y;
+}
+
 void dpw_path_close(dpw_path_t* p) {
     if (!p || !p->path) {
         return;
@@ -1299,6 +1312,9 @@ void dpw_path_move_to(dpw_path_t* p, float x, float y) { (void)p; (void)x; (void
 void dpw_path_line_to(dpw_path_t* p, float x, float y) { (void)p; (void)x; (void)y; }
 void dpw_path_quad_to(dpw_path_t* p, float cx, float cy, float x, float y) {
     (void)p; (void)cx; (void)cy; (void)x; (void)y;
+}
+void dpw_path_cubic_to(dpw_path_t* p, float c1x, float c1y, float c2x, float c2y, float x, float y) {
+    (void)p; (void)c1x; (void)c1y; (void)c2x; (void)c2y; (void)x; (void)y;
 }
 void dpw_path_close(dpw_path_t* p) { (void)p; }
 void dpw_canvas_fill_path(dpw_canvas_t* c, dpw_path_t* p, uint32_t argb) {

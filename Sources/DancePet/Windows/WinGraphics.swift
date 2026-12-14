@@ -555,6 +555,11 @@ final class CGContext {
         dpw_path_quad_to(p, Float(control.x), Float(control.y), Float(end.x), Float(end.y))
     }
 
+    func addCurve(to end: CGPoint, control1: CGPoint, control2: CGPoint) {
+        guard let p = ensurePath() else { return }
+        dpw_path_cubic_to(p, Float(control1.x), Float(control1.y), Float(control2.x), Float(control2.y), Float(end.x), Float(end.y))
+    }
+
     func closePath() {
         guard let p = currentPath else { return }
         dpw_path_close(p)

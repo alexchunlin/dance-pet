@@ -28,7 +28,7 @@ jobs:
       - name: Render and verify snapshots
         run: |
           swift run DancePet --snapshot snapshots
-          for pet in chomper visor astronaut thor; do
+          for pet in chomper visor astronaut sunny thor; do
             for pose in asleep groove beat loud booped; do
               file="snapshots/${pet}-${pose}.png"
               test -s "$file" || { echo "Missing or empty snapshot: $file"; exit 1; }
@@ -66,7 +66,7 @@ jobs:
         shell: pwsh
         run: |
           swift run DancePet --snapshot snapshots
-          $pets = @("chomper", "visor", "astronaut", "thor")
+          $pets = @("chomper", "visor", "astronaut", "sunny", "thor")
           $poses = @("asleep", "groove", "beat", "loud", "booped")
           foreach ($pet in $pets) {
             foreach ($pose in $poses) {
@@ -80,4 +80,4 @@ jobs:
               }
             }
           }
-          Write-Host "All 20 Windows snapshots rendered and verified."
+          Write-Host "All 25 Windows snapshots rendered and verified."

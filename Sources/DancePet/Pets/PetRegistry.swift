@@ -4,6 +4,7 @@ enum PetRegistry {
         Chomper.self,
         Visor.self,
         Astronaut.self,
+        Sunny.self,
         Thor.self,
     ]
 
