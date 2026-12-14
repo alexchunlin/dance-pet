@@ -2,10 +2,10 @@
 
 Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
 
-| Chomper | Visor | Orbit Sprout |
-|:-:|:-:|:-:|
-| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
-| `chomper` | `visor` | `astronaut` |
+| Chomper | Visor | Orbit Sprout | Sunny |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> | <img src="docs/pets/sunny.png" width="110" alt="Sunny, a yellow pixel-art penguin in a propeller cap"> |
+| `chomper` | `visor` | `astronaut` | `sunny` |
 
 ## Try it
 
