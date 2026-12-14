@@ -1,4 +1,11 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// Everything a pet needs to know to dance. The app rebuilds this 60 times a second.
 struct DanceState {

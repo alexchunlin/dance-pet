@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 enum CaptureStatus: Equatable {
     case starting, listening, needsPermission, failed(String)

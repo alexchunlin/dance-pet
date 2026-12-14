@@ -1,7 +1,11 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 /// Both ends use their own monotonic clock. A round trip estimates guest time minus host time.
-/// Only one sprite request can be outstanding, so a slow radio skips frames instead of queuing old poses.
+/// Only one sprite request can be outstanding, so a slow link skips frames instead of queuing old poses.
 final class PartyVisit {
     enum Phase { case preparing, visiting, returning, finished }
     let hosting: Bool

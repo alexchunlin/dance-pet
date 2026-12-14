@@ -1,4 +1,9 @@
+#if canImport(Darwin)
 import Darwin
+#elseif os(Windows)
+import WinSDK
+#endif
+import Foundation
 import XCTest
 @testable import DancePet
 
@@ -13,20 +18,35 @@ final class ClaudeActivityTests: XCTestCase {
             try record.write(to: directory.appendingPathComponent("\(pid).json"), options: .atomic)
         }
 
-        try write(getpid(), "busy")
-        try write(getppid(), "waiting")
+        #if canImport(Darwin)
+        let selfPID = getpid()
+        let parentPID = getppid()
+        try write(selfPID, "busy")
+        try write(parentPID, "waiting")
         activity.restart()
         XCTAssertTrue(activity.working)
-        try write(getppid(), "busy")
-        try write(getpid(), "idle")
+        try write(parentPID, "busy")
+        try write(selfPID, "idle")
         activity.restart()
         XCTAssertTrue(activity.working)
-        try write(getppid(), "shell")
+        try write(parentPID, "shell")
         activity.restart()
         XCTAssertFalse(activity.working)
         try write(Int32.max, "busy")
-        try write(getppid(), "waiting")
+        try write(parentPID, "waiting")
         activity.restart()
         XCTAssertFalse(activity.working)
+        #elseif os(Windows)
+        let selfPID = Int32(GetCurrentProcessId())
+        try write(selfPID, "busy")
+        activity.restart()
+        XCTAssertTrue(activity.working)
+        try write(selfPID, "idle")
+        activity.restart()
+        XCTAssertFalse(activity.working)
+        try write(Int32.max, "busy")
+        activity.restart()
+        XCTAssertFalse(activity.working)
+        #endif
     }
 }

@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import ucrt
+#endif
 
 /// Command-line flags. Run `swift run DancePet --help` to see them.
 struct Options {

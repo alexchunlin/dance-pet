@@ -1,6 +1,6 @@
 # Dance Pet
 
-Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
+Dance Pet puts a character on your macOS or Windows desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, turn Orbit Sprout around to see the backpack behind its cracked helmet, or watch Thor throw and recall Mjolnir.
 
 | Chomper | Visor | Orbit Sprout | Thor |
 |:-:|:-:|:-:|:-:|
@@ -8,6 +8,8 @@ Dance Pet puts a character on your Mac desktop that dances to the music already 
 | `chomper` | `visor` | `astronaut` | `thor` |
 
 ## Try it
+
+### macOS
 
 You need macOS 14 or newer and Swift 5.9 or newer. Install Xcode or the Command Line Tools (`xcode-select --install`), then run the silent demo.
 
@@ -23,26 +25,38 @@ Dance Studio opens alongside the pet and starts the tour. To let the pet pick it
 
 **To run it as a Mac app**, use `scripts/build-app.sh` and open `build/Dance Pet.app`. Add `--install` to copy the build into `/Applications`. The app requests its own capture permission. If a rebuilt ad-hoc-signed app keeps prompting, `tccutil reset ScreenCapture dev.local.dancepet` clears its old grant so you can authorize it again.
 
+### Windows 10 / 11
+
+You need Windows 10 or 11 with the [Swift toolchain for Windows](https://www.swift.org/install/windows/) (Swift 5.9 or newer).
+
+```powershell
+git clone https://github.com/alexchunlin/dance-pet.git
+cd dance-pet
+swift run DancePet --demo --pet visor
+```
+
+**To dance to your music**, run `swift run DancePet` and play a song through your speakers or headphones. Dance Pet captures system playback directly via Windows WASAPI loopback — no extra privacy prompts or virtual audio cables required. Drag the transparent desktop pet anywhere, click to boop it, or right-click to switch pets, resize, open Dance Studio, or start a Wi-Fi Dance Party.
+
 ## Bring a friend’s pet to your desktop
 
 [Watch the two-screen teleport preview](docs/pets/nearby-party.gif)
 
-Build and open `build/Dance Pet.app` on each Mac using `scripts/build-app.sh`. Your friend can build their own version with their custom pet registered. Both copies need the nearby-party feature. Turn on Bluetooth and allow Dance Pet to use it when macOS asks.
+Wi-Fi Dance Party works across **macOS and Windows** on the same local Wi-Fi or LAN (no Bluetooth required). Your friend can run their own build with a custom pet registered—the host does not need the guest’s pet installed.
 
-1. **On the Mac playing music**, right-click the pet, open **Nearby Dance Party…** and choose **Host a Party**. Up to four friends can visit at once.
-2. **On each friend’s Mac**, select their pet first. Right-click it, open **Nearby Dance Party…**, choose **Find Nearby Parties**, select the host and click **Send My Pet**. Accept the macOS Bluetooth pairing prompt on both Macs if it appears. If the host is found but the data channel fails to open, update both copies and start the party again. They can also transfer over encrypted Bluetooth characteristics when the primary channel is unavailable.
-3. Watch the pet dissolve on its home screen and materialize beside the host. Its owner’s Dance Studio now follows the host’s audio. The owner can choose **Automatic choreography** to let the visitor pick its own moves.
-4. Choose **Bring My Pet Home** on the friend’s Mac or **End Party** on the host. The beam plays in reverse. While a pet is away, right-click its small landing pad to reopen the controls. If the radio drops, a four-second timeout starts the return automatically.
+1. **On the computer playing music**, right-click the pet, open **Wi-Fi Dance Party…**, and choose **Host a Party**. Up to four friends can visit at once. Share the generated 8-character **Room Code** (`XXXX-XXXX`) with your friend (and the shown `IP:port` if your network blocks local multicast discovery).
+2. **On each friend’s computer**, select their pet first. Right-click it, open **Wi-Fi Dance Party…**, choose **Find Wi-Fi Parties**, pick the host (or type their local `IP:port`), enter the host’s **Room Code**, and click **Send My Pet**.
+3. **Approve the visitor on the host**: after cryptographic verification succeeds, the host sees an **Allow / Deny** prompt before any pet appears on screen.
+4. Watch the pet dissolve on its home screen and materialize beside the host. Its owner’s Dance Studio now follows the host’s audio. Choose **Bring My Pet Home** on the guest or **End Party** on the host to beam the pet back. If Wi-Fi drops, a four-second lease automatically returns the pet home.
 
-The host sends beat counts and frequency envelopes over Bluetooth. Each friend’s Mac renders their own pet and sends back transparent frames, so the host can welcome a character they have never installed. The link carries no recorded audio or executable pet code. The visiting frame rate depends on the Bluetooth connection.
+**Security by design:** Every Wi-Fi party session is mutually authenticated with an ephemeral X25519 key exchange bound to the room code via salted PBKDF2-HMAC-SHA256 + HKDF-SHA256, and every packet is end-to-end encrypted with ChaCha20-Poly1305 AEAD and strict replay protection. Connections are restricted to local/private LAN addresses only, failed auth attempts are rate-limited with automatic room-code rotation, and the wire carries only beat envelopes and bounded transparent pixel-RLE sprites—never recorded audio or executable code.
 
 ## Thor
 
-Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
+Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch on both macOS and Windows. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
 
 Run `swift run DancePet --pet thor` and play a song through your speakers or headphones.
 
-Pass `--claude` to have Thor follow local Claude Code activity instead. This mode reads the live session status files written by recent Claude Code versions. For thunder when you submit a Claude prompt, run `./scripts/install-thunder-hook` once.
+Pass `--claude` to have Thor follow local Claude Code activity instead. This mode reads the live session status files written by recent Claude Code versions. On macOS, run `./scripts/install-thunder-hook` once for thunder when you submit a Claude prompt.
 
 ## What the engine can do
 
@@ -84,7 +98,11 @@ A custom pet compiles into the Swift app. It needs a character file and one regi
 Create `Sources/DancePet/Pets/Beacon.swift` and paste the following code. Give your character a unique lowercase `id`, a menu name and your author handle.
 
 ```swift
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 final class Beacon: RiggedPet {
     static let id = "beacon"
@@ -140,6 +158,7 @@ static let all: [Pet.Type] = [
     Chomper.self,
     Visor.self,
     Astronaut.self,
+    Thor.self,
     Beacon.self,
 ]
 ```

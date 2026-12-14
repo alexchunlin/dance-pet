@@ -1,3 +1,4 @@
+#if os(macOS)
 import Cocoa
 
 /// Hosts the current pet: runs the 60 fps loop, draws the pet and handles drag, boop and the right-click menu.
@@ -124,7 +125,7 @@ final class PetView: NSView {
         m.addItem(withTitle: party.audio == nil ? status : "● Dancing to the party host’s audio", action: nil, keyEquivalent: "")
         m.addItem(item("Open Dance Studio…", #selector(showStudio), nil))
 
-        m.addItem(item("Nearby Dance Party…", #selector(showParty), nil))
+        m.addItem(item("Wi-Fi Dance Party…", #selector(showParty), nil))
 
         if let routine {
             m.addItem(item(routine.previewTitle, #selector(previewRoutine), nil))
@@ -213,3 +214,4 @@ final class PetView: NSView {
 
     @objc private func restartAudio() { audio.restart() }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Cocoa
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -58,3 +59,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if options.demo { view.openStudio(touring: options.move == nil) }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Cocoa
 
 /// A companion panel for selecting choreography and watching the eight analysis envelopes.
@@ -98,3 +99,4 @@ final class DanceStudio: NSPanel {
         for (bar, value) in zip(indicators, values) { bar.doubleValue = value }
     }
 }
+#endif

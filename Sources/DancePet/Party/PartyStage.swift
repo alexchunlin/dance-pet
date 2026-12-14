@@ -1,4 +1,10 @@
+import Foundation
+#if canImport(Cocoa)
 import Cocoa
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// Each transfer has two halves. The source dissolves before the destination materializes.
 struct BeamPresence {
@@ -49,6 +55,7 @@ struct BeamPresence {
     }
 }
 
+#if os(macOS)
 final class PartyVisitor: NSView {
     let panel: NSPanel
     var sprite: CGImage?
@@ -107,3 +114,4 @@ final class PartyVisitor: NSView {
         panel.contentView = nil
     }
 }
+#endif

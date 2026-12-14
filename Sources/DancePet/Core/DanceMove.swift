@@ -1,4 +1,11 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 enum DanceMove: String, CaseIterable {
     case kickBounce, snareSnap, hatShuffle, bassRoll, vocalSway, trebleTwinkle, onsetPop, brightSpin

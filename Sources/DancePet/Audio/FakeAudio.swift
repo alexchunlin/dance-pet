@@ -1,5 +1,11 @@
+import Dispatch
 import Foundation
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// A metronome that pretends to be music, for working on pets without permissions or a song playing.
 /// Plays 12 beats, then 4 beats of silence. Silence long enough to fall asleep needs real audio.
@@ -7,27 +13,42 @@ final class FakeAudio: AudioSource {
     let state = AudioState()
     private(set) var status: CaptureStatus = .starting
     private let period: Double
-    private var timer: Timer?
+    private let queue = DispatchQueue(label: "dancepet.fakeaudio", qos: .userInteractive)
+    private var timer: DispatchSourceTimer?
     private var next = CACurrentMediaTime()
     private var count = 0
     private var lastBeat = 0.0
 
     init(bpm: Double) { period = 60 / max(bpm, 30) }
 
-    func start() {
-        status = .listening
-        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.step() }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+    deinit {
+        timer?.cancel()
+        timer = nil
     }
 
-    func restart() {}
+    func start() {
+        status = .listening
+        queue.sync {
+            timer?.cancel()
+            next = CACurrentMediaTime()
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now(), repeating: .milliseconds(16), leeway: .milliseconds(2))
+            t.setEventHandler { [weak self] in self?.step() }
+            t.resume()
+            timer = t
+        }
+    }
+
+    func restart() {
+        start()
+    }
 
     private func step() {
         let now = CACurrentMediaTime()
         var beat = false
         if now >= next {
             next += period
+            if next < now - period { next = now + period }
             count += 1
             if count % 16 < 12 { beat = true; lastBeat = now }
         }

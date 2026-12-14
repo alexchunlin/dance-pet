@@ -1,5 +1,10 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// A footprint is relative to a limb's rest endpoint, in fractions of its length.
 /// Hands use socket-relative coordinates, so a skin can supply different proportions.
