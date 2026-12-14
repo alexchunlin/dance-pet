@@ -10,6 +10,7 @@ What it looks like and how it dances, in a sentence or two:
 
 - [ ] One new file in `Sources/DancePet/Pets/`, plus one line at the end of `PetRegistry.swift`
 - [ ] `swift build` passes
+- [ ] Built on both macOS and Linux, or I say below which one I couldn't try
 - [ ] Tried it with real music (`swift run DancePet`), not only `--fake-bpm`
 - [ ] Has asleep, grooving and booped looks
 - [ ] Added `docs/pets/<id>.png` and a column in the README table

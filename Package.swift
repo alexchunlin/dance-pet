@@ -6,6 +6,8 @@ import Foundation
 let infoPlist = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .appendingPathComponent("scripts/DancePet-Info.plist").path
 
+let linux = TargetDependencyCondition.when(platforms: [.linux])
+
 let package = Package(
     name: "DancePet",
     platforms: [.macOS(.v14)],
@@ -14,10 +16,25 @@ let package = Package(
             name: "CWinPlatform",
             path: "Sources/CWinPlatform"
         ),
+        // Linux only: the window, menus and drawing come from GTK and cairo, and the audio from PulseAudio.
+        .systemLibrary(
+            name: "CGtk",
+            path: "Sources/CGtk",
+            pkgConfig: "gtk+-3.0",
+            providers: [.apt(["libgtk-3-dev"]), .yum(["gtk3-devel"])]
+        ),
+        .systemLibrary(
+            name: "CPulse",
+            path: "Sources/CPulse",
+            pkgConfig: "libpulse-simple",
+            providers: [.apt(["libpulse-dev"]), .yum(["pulseaudio-libs-devel"])]
+        ),
         .executableTarget(
             name: "DancePet",
             dependencies: [
                 .target(name: "CWinPlatform", condition: .when(platforms: [.windows])),
+                .target(name: "CGtk", condition: linux),
+                .target(name: "CPulse", condition: linux),
             ],
             path: "Sources/DancePet",
             exclude: ["Resources/thor.png"],

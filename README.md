@@ -1,6 +1,6 @@
 # Dance Pet
 
-Dance Pet puts a character on your macOS or Windows desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, turn Orbit Sprout around to see the backpack behind its cracked helmet, or watch Thor throw and recall Mjolnir.
+Dance Pet puts a character on your macOS, Windows, or Linux desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, turn Orbit Sprout around to see the backpack behind its cracked helmet, watch Sunny’s propeller spin, or watch Thor throw and recall Mjolnir.
 
 | Chomper | Visor | Orbit Sprout | Sunny | Thor |
 |:-:|:-:|:-:|:-:|:-:|
@@ -37,11 +37,29 @@ swift run DancePet --demo --pet visor
 
 **To dance to your music**, run `swift run DancePet` and play a song through your speakers or headphones. Dance Pet captures system playback directly via Windows WASAPI loopback — no extra privacy prompts or virtual audio cables required. Drag the transparent desktop pet anywhere, click to boop it, or right-click to switch pets, resize, open Dance Studio, or start a Wi-Fi Dance Party.
 
+### Linux
+
+The same code runs on Linux. The pet’s window, menu, Dance Studio, and Wi-Fi Dance Party use GTK 3, drawing goes through cairo, and the audio comes from PulseAudio, which PipeWire also provides. You need:
+
+- Swift 6 or newer from [swift.org/install](https://www.swift.org/install/linux/). Tested with Swift 6 on Ubuntu 22.04 and 24.04.
+- The GTK 3 and PulseAudio development packages:
+
+  ```bash
+  sudo apt install libgtk-3-dev libpulse-dev          # Debian, Ubuntu
+  sudo dnf install gtk3-devel pulseaudio-libs-devel   # Fedora
+  ```
+
+- A desktop with a compositor, so the window can be transparent. GNOME, KDE Plasma and most others have one built in.
+
+Then use the same commands as on macOS. Linux needs no permission prompt: Dance Pet records the monitor of your default output device, which is what you hear, never the microphone. To listen to a different output, set `DANCE_PET_SOURCE` to a source name from `pactl list short sources`. Settings live in `~/.config/DancePet.plist`.
+
+The Linux window has been tested on X11. On a Wayland session it runs through XWayland, and whether it stays on top or remembers its position depends on your compositor.
+
 ## Bring a friend’s pet to your desktop
 
 [Watch the two-screen teleport preview](docs/pets/nearby-party.gif)
 
-Wi-Fi Dance Party works across **macOS and Windows** on the same local Wi-Fi or LAN (no Bluetooth required). Your friend can run their own build with a custom pet registered—the host does not need the guest’s pet installed.
+Wi-Fi Dance Party works across **macOS, Windows, and Linux** on the same local Wi-Fi or LAN (no Bluetooth required). Your friend can run their own build with a custom pet registered—the host does not need the guest’s pet installed.
 
 1. **On the computer playing music**, right-click the pet, open **Wi-Fi Dance Party…**, and choose **Host a Party**. Up to four friends can visit at once. Share the generated 8-character **Room Code** (`XXXX-XXXX`) with your friend (and the shown `IP:port` if your network blocks local multicast discovery).
 2. **On each friend’s computer**, select their pet first. Right-click it, open **Wi-Fi Dance Party…**, choose **Find Wi-Fi Parties**, pick the host (or type their local `IP:port`), enter the host’s **Room Code**, and click **Send My Pet**.
@@ -52,7 +70,7 @@ Wi-Fi Dance Party works across **macOS and Windows** on the same local Wi-Fi or 
 
 ## Thor
 
-Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch on both macOS and Windows. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
+Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch on macOS, Windows, and Linux. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
 
 Run `swift run DancePet --pet thor` and play a song through your speakers or headphones.
 
@@ -190,7 +208,7 @@ The snapshot command writes asleep, groove, beat, loud and booped poses. For a s
 
 ### Contribute your pet
 
-Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
+Start a branch with `git switch -c pet/beacon`. Include one original character per PR, its registry entry and a preview. Copy its groove snapshot to `docs/pets/<id>.png` and add it to the gallery above. Try a real track, run `swift build` and fill out the PR template. Skins draw through the Core Graphics calls on `CGContext`. On Linux these come from a cairo-backed stand-in that covers only the calls the current pets use, so if your skin needs another call, add it to [Graphics.swift](Sources/DancePet/Linux/Graphics.swift) or say in your PR that you could not test on Linux. For changes to the shared audio, choreography or window code, open an issue first to discuss the effect on other pets. [Pet PR template](.github/pull_request_template.md)
 
 ## Inside the engine
 
@@ -200,4 +218,6 @@ Start a branch with `git switch -c pet/beacon`. Include one original character p
 | [MusicDirector](Sources/DancePet/Core/MusicDirector.swift) | Classifies the section and chooses the next phrase. |
 | [DanceScore](Sources/DancePet/Core/DanceScore.swift) | Samples dancer measurements, schedules foot contacts and adds musical accents. |
 | [CharacterRig](Sources/DancePet/Core/CharacterRig.swift) | Fits the pelvis to the contacts, solves limb targets and applies floorwork. |
-| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines. |
+| [PetView](Sources/DancePet/App/PetView.swift) | Advances the engine, renders the selected skin and manages interaction and routines on macOS. |
+| [LinuxApp](Sources/DancePet/Linux/LinuxApp.swift) | Does the same on Linux with GTK, and [LinuxSystemAudio](Sources/DancePet/Linux/LinuxSystemAudio.swift) captures audio through PulseAudio. |
+| [Graphics](Sources/DancePet/Linux/Graphics.swift) | Provides the Core Graphics calls the skins use on Linux, drawn with cairo. |
