@@ -13,6 +13,7 @@ struct PartyBeat: Codable {
     let strength: Float
     let audible: Bool
     let features: AudioFeatures
+    let tempoInterval: Double?
 
     private static func currentMediaTime() -> Double {
         CACurrentMediaTime()
@@ -24,27 +25,41 @@ struct PartyBeat: Codable {
         strength = snapshot.strength
         audible = Self.currentMediaTime() - snapshot.lastAudio < 1.5
         features = snapshot.features
+        tempoInterval = snapshot.tempoInterval
     }
 
-    init(level: Float, beats: Int, strength: Float, audible: Bool, features: AudioFeatures) {
+    init(
+        level: Float,
+        beats: Int,
+        strength: Float,
+        audible: Bool,
+        features: AudioFeatures,
+        tempoInterval: Double? = nil
+    ) {
         self.level = level
         self.beats = beats
         self.strength = strength
         self.audible = audible
         self.features = features
+        self.tempoInterval = tempoInterval
     }
 
     var snapshot: AudioState.Snapshot? {
         guard beats >= 0, level.isFinite, strength.isFinite else { return nil }
+        let tempo = tempoInterval ?? 0
+        guard tempo.isFinite, tempo == 0 || (0.25...1.5).contains(tempo) else { return nil }
         let values: [Double] = [
             Double(level), Double(strength),
             features.kick, features.snare, features.hiHat,
             features.bass, features.vocal, features.treble,
             features.onset, features.brightness,
+            features.subBass, features.midDensity,
+            features.roughness, features.pulseClarity,
         ]
         guard values.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else { return nil }
         return .init(level: level, beats: beats, strength: strength,
-                     lastAudio: audible ? Self.currentMediaTime() : -100, features: features)
+                     lastAudio: audible ? Self.currentMediaTime() : -100,
+                     features: features, tempoInterval: tempo)
     }
 }
 

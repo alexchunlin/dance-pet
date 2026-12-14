@@ -130,23 +130,27 @@ struct DanceScore {
         }
         // Lead the torso into the transfer; hands follow, with sharper snare accents.
         let bodyT = smoothstep(t / 0.55)
-        let handT = smoothstep((t - 0.04) / (0.87 - 0.36*d.audio.snare))
+        let handT = move == .disco ? smoothstep(t / 0.28) : smoothstep((t - 0.04) / (0.87 - 0.36*d.audio.snare))
         m.leftHand = mix(start.leftHand, goal.leftHand, handT)
         m.rightHand = mix(start.rightHand, goal.rightHand, handT)
         m.weight = start.weight + (goal.weight-start.weight)*bodyT
         m.lean = start.lean + (goal.lean-start.lean)*bodyT
         m.hinge = start.hinge + (goal.hinge-start.hinge)*bodyT
         m.facing = start.facing + (goal.facing-start.facing)*bodyT
-        m.dip = (0.35 + 0.65*cos(t * .pi)*cos(t * .pi)) * (0.35 + 0.65*d.audio.bass)
-        m.dip += 0.26 * d.audio.kick + start.dip + (goal.dip-start.dip)*bodyT
+        if move == .twerk {
+            // Keep a steady low wide squat so hipLift + seatDepth + lumbar pitch pop cleanly in-phase.
+            m.dip = start.dip + (goal.dip - start.dip) * bodyT
+        } else {
+            m.dip = (0.35 + 0.65*cos(t * .pi)*cos(t * .pi)) * (0.35 + 0.65*d.audio.bass)
+            m.dip += 0.26 * d.audio.kick + start.dip + (goal.dip-start.dip)*bodyT
+        }
         let arc = sin(.pi*t)
         let wave = sin(2 * .pi*t)
         m.sweep = arc * (swingLeft ? -1 : 1)
         switch move {
         case .chillSway: m.sweep *= 0.20
         case .twerk:
-            m.dip += 0.42 * (1-cos(4 * .pi*t)) * (0.6 + 0.4*d.audio.bass)
-            m.sweep = -0.50 * wave
+            m.sweep = -0.25 * wave
         case .dougie:
             m.lean += m.sweep*0.55
             m.dip += arc*0.26
@@ -173,7 +177,10 @@ struct DanceScore {
         case .onsetPop: m.dip -= arc * d.audio.onset * 0.55
         case .trebleTwinkle: m.leftHand.y += arc * d.audio.treble * 0.36
         case .float: m.dip -= arc * 0.42
-        case .disco: m.rightHand.y += arc * 0.55
+        case .disco:
+            let pointingHigh = (step - firstStep).isMultiple(of: 2)
+            let liftPulse = pointingHigh ? -0.22 * arc : 0.22 * arc
+            m.dip = max(0, m.dip + liftPulse)
         case .finale: m.leftHand.y += arc * 0.55; m.rightHand.y += arc * 0.55
         default: break
         }
@@ -187,10 +194,14 @@ struct DanceScore {
         // phrasing continuously, including counter-motion between wrists and shoulders.
         let armMix: Double
         switch move {
-        case .chillSway, .twerk: armMix = 0.48
-        case .runningMan: armMix = 0.66
-        case .disco, .trebleTwinkle, .dougie, .cabbagePatch, .finale: armMix = 0.94
-        case .freeze, .robot: armMix = 0.72
+        case .disco: armMix = 0.0
+        case .downLock, .runningMan, .twerk: armMix = 0.15
+        case .robot: armMix = 0.25
+        case .grapevine: armMix = 0.30
+        case .stomp: armMix = 0.35
+        case .chillSway: armMix = 0.48
+        case .trebleTwinkle, .dougie, .cabbagePatch, .finale: armMix = 0.94
+        case .freeze: armMix = 0.72
         default: armMix = 0.82
         }
         m.leftHand = mix(m.leftHand, reference.leftHand, armMix)
@@ -202,19 +213,32 @@ struct DanceScore {
         }
         if move == .downLock {
             let lock = BodyMovement.lockAmount(at: beatInPhrase)
-            m.leftHand = mix(m.leftHand, CGPoint(x: -0.29, y: -0.57), lock*0.84)
-            m.rightHand = mix(m.rightHand, CGPoint(x: 0.29, y: -0.57), lock*0.84)
-            m.dip += 0.86*lock
+            let cycle = beatInPhrase.truncatingRemainder(dividingBy: 2)
+            let pointSide = Int(floor(beatInPhrase / 2)).isMultiple(of: 2) ? 1.0 : -1.0
+            let rebound = smoothstep((cycle - 0.92) / 0.28) * (1 - smoothstep((cycle - 1.72) / 0.26))
+            let reboundLeft = pointSide < 0 ? CGPoint(x: -0.58, y: 0.26) : CGPoint(x: -0.26, y: -0.46)
+            let reboundRight = pointSide > 0 ? CGPoint(x: 0.58, y: 0.26) : CGPoint(x: 0.26, y: -0.46)
+            m.leftHand = mix(m.leftHand, reboundLeft, rebound * 0.90)
+            m.rightHand = mix(m.rightHand, reboundRight, rebound * 0.90)
+            m.leftHand = mix(m.leftHand, CGPoint(x: -0.62, y: -0.28), lock * 0.92)
+            m.rightHand = mix(m.rightHand, CGPoint(x: 0.62, y: -0.28), lock * 0.92)
+            m.dip += 0.86 * lock
         }
         if move == .snareSnap { m.rightHand.y += arc * d.audio.snare * 0.28 }
-        if move == .chillSway || move == .twerk {
+        if move == .chillSway {
             // Keep a low hand carriage while preserving the recorded wrist inflections.
             m.leftHand.y = -0.54 + 0.42 * min(0, m.leftHand.y)
             m.rightHand.y = -0.54 + 0.42 * min(0, m.rightHand.y)
+        } else if move == .twerk {
+            let brace = 0.03 * sin(4 * .pi * t)
+            m.leftHand = CGPoint(x: -0.24, y: -0.84 + brace)
+            m.rightHand = CGPoint(x: 0.24, y: -0.84 + brace)
         }
-        m.weight = 0.65*m.weight + 0.85*reference.transfer
-        m.lean = 0.70*m.lean + 1.55*reference.lean
-        m.dip += 1.15*reference.dip
+        m.weight = 0.65*m.weight + (move == .disco ? 0.15 : 0.85)*reference.transfer
+        m.lean = 0.70*m.lean + (move == .disco ? 0.20 : 1.55)*reference.lean
+        if move != .twerk {
+            m.dip += (move == .disco ? 0.25 : 1.15) * reference.dip
+        }
         if move == .twist {
             let swivel = reference.knee(side: -1) + reference.knee(side: 1)
             m.facing = min(1, max(-1, swivel))
@@ -298,7 +322,7 @@ struct DanceScore {
         case .brightSpin:
             let position = (step-firstStep) % 8
             return (position < 4) == (position % 4 < 3)
-        case .daBlocBoy: return step > firstStep
+        case .daBlocBoy: return true
         case .toprock: return [true, true, false, false][(step-firstStep)%4]
         case .grapevine: return (step % 2 == 0) != (step % 8 >= 4)
         case .stepTouch: return step % 4 == 0 || step % 4 == 3
@@ -358,7 +382,8 @@ struct DanceScore {
         if move == .vocalSway { turn += 0.27*d.audio.vocal }
         if move == .doubleHop { height *= 1.2 }
         switch move {
-        case .daBlocBoy: landing = side > 0 ? -0.18/energy : 0; height = 0
+        case .daBlocBoy: landing = 0; height = 0
+        case .disco: landing = side * 0.14; height = 0.05
         case .toprock: height = 0.19
         case .chillSway: landing = side*0.025; height = 0.015
         case .twerk: landing = -side*0.14; height = 0.0
@@ -402,7 +427,7 @@ struct DanceScore {
             height = min(0.08, abs(previous.x-foot.x))
         }
         switch move {
-        case .daBlocBoy, .toprock, .toeHeel, .runningMan, .moonwalk, .grapevine, .twerk, .stepTouch, .chillSway:
+        case .daBlocBoy, .disco, .toprock, .toeHeel, .runningMan, .moonwalk, .grapevine, .twerk, .stepTouch, .chillSway:
             break  // These phrases have specific contacts or sliding paths.
         default:
             let touchdown = MotionLibrary.phrases[move]!.pose(at: Double(step-firstStep+1))
@@ -416,9 +441,9 @@ struct DanceScore {
         let touchdownYaw: Double
         switch move {
         case .toprock: touchdownYaw = 0.65
-        case .daBlocBoy: touchdownYaw = .pi/2
+        case .daBlocBoy: touchdownYaw = 0.85
         case .brightSpin: touchdownYaw = BodyMovement.spinYaw(at: Double(step-firstStep+1))
-        case .twerk: touchdownYaw = 2.54   // Open a wide stance and keep it through the pulses.
+        case .twerk: touchdownYaw = 2.18   // Open a wide 3/4 rear stance and keep it through the pulses.
         default: touchdownYaw = 0
         }
         let pawYaw: Double
@@ -441,12 +466,20 @@ struct DanceScore {
         goal.lean = direction * (0.38 + 0.52*d.audio.vocal)
 
         goal.hinge = move == .twerk ? 1 : 0
-        goal.dip = move == .twerk ? 1.9 : 0
+        goal.dip = move == .twerk ? 1.45 : 0
         if move == .ribSlide || move == .chestHit || move == .downLock {
             goal.weight = 0
             goal.lean = 0
         } else if move == .fresno {
             goal.weight = ((step-firstStep)/2).isMultiple(of: 2) ? -0.82 : 0.82
+        } else if move == .disco {
+            let discoCount = step - firstStep
+            let pointingArm = (discoCount / 4).isMultiple(of: 2) ? 1.0 : -1.0
+            let high = discoCount.isMultiple(of: 2)
+            goal.facing = -pointingArm * 0.55
+            goal.weight = high ? -pointingArm * 0.55 : pointingArm * 0.45
+            goal.lean = high ? -pointingArm * 0.36 : pointingArm * 0.30
+            goal.dip = high ? 0.0 : 0.65
         }
         if move == .runningMan {
             goal.facing = 1
@@ -477,12 +510,31 @@ struct DanceScore {
             case .dougie:
                 if leading && step % 4 == 2 { hand = CGPoint(x: -arm*0.16, y: 0.38) }
                 else { hand = CGPoint(x: arm*0.18-side*0.18, y: leading ? -0.45 : -0.78) }
-            case .twerk: hand = CGPoint(x: arm*0.20, y: -0.91)
+            case .twerk: hand = CGPoint(x: arm*0.24, y: -0.84)
             case .cabbagePatch: hand = CGPoint(x: -arm*0.17, y: -0.52)
             case .runningMan: hand = CGPoint(x: leading ? -0.42 : 0.46, y: leading ? -0.68 : -0.29)
+            case .grapevine: hand = CGPoint(x: arm*(leading ? 0.36 : 0.20) + side*0.12, y: leading ? -0.58 : -0.74)
+            case .stomp: hand = CGPoint(x: arm*(leading ? 0.56 : 0.44), y: leading ? -0.34 : -0.52)
+            case .downLock:
+                let pointSide = ((step - firstStep) / 2).isMultiple(of: 2) ? 1.0 : -1.0
+                hand = arm == pointSide ? CGPoint(x: arm * 0.58, y: 0.26) : CGPoint(x: arm * 0.26, y: -0.46)
             case .doubleHop: hand = CGPoint(x: arm*0.23, y: leading ? -0.32 : -0.79)
-            case .robot, .freeze: hand = CGPoint(x: arm*0.50, y: leading ? -0.18 : -0.62)
-            case .disco, .finale: hand = CGPoint(x: arm*(leading ? 0.62 : 0.25), y: leading ? 0.52 : -0.72)
+            case .robot:
+                let poseIdx = (step - firstStep) % 4
+                let rx = [0.62, 0.34, 0.68, 0.42][poseIdx]
+                let ry = [0.18, -0.56, -0.14, 0.32][poseIdx]
+                hand = CGPoint(x: arm * (leading ? rx : 0.48), y: leading ? ry : -0.42)
+            case .freeze: hand = CGPoint(x: arm*0.50, y: leading ? -0.18 : -0.62)
+            case .disco:
+                let discoCount = step - firstStep
+                let pointingArm = (discoCount / 4).isMultiple(of: 2) ? 1.0 : -1.0
+                let high = discoCount.isMultiple(of: 2)
+                if arm == pointingArm {
+                    hand = high ? CGPoint(x: arm * 0.66, y: 0.86) : CGPoint(x: -arm * 0.48, y: -0.66)
+                } else {
+                    hand = CGPoint(x: arm * 0.24, y: -0.74)
+                }
+            case .finale: hand = CGPoint(x: arm*(leading ? 0.62 : 0.25), y: leading ? 0.52 : -0.72)
             case .snareSnap: hand = CGPoint(x: arm*(leading ? 0.62 : 0.16), y: leading ? -0.22 : -0.70)
             default: break
             }

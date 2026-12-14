@@ -175,10 +175,15 @@ struct DanceAudio {
     var treble = 0.0
     var onset = 0.0
     var brightness = 0.0
+    var subBass = 0.0
+    var midDensity = 0.0
+    var roughness = 0.0
+    var pulseClarity = 0.0
 
     private static let fields: [WritableKeyPath<Self, Double>] = [
         \Self.level, \Self.kick, \Self.snare, \Self.hiHat, \Self.bass,
-        \Self.vocal, \Self.treble, \Self.onset, \Self.brightness
+        \Self.vocal, \Self.treble, \Self.onset, \Self.brightness,
+        \Self.subBass, \Self.midDensity, \Self.roughness, \Self.pulseClarity
     ]
 
     mutating func approach(_ target: Self) {
@@ -306,25 +311,23 @@ extension DanceState {
         case .stomp:
             Draw.ellipse(g, 100, 12, 80 + 110 * p, 9 + 20 * p, fill: nil,
                          stroke: NSColor(hex: 0xffb052, alpha: pulse), width: 3)
-        case .freeze:
-            g.setStrokeColor(NSColor(hex: 0x9adfff, alpha: strength * 0.72).cgColor)
-            g.setLineWidth(3)
-            for x in [16.0, 184] {
-                for y in [18.0, 226] {
-                    g.move(to: CGPoint(x: x + (x < 100 ? 14 : -14), y: y))
-                    g.addLine(to: CGPoint(x: x, y: y))
-                    g.addLine(to: CGPoint(x: x, y: y + (y < 100 ? 14 : -14)))
-                }
-            }
-            g.strokePath()
         case .disco:
-            Draw.ellipse(g, 100, 226, 23, 23, fill: NSColor(hex: 0xb3a7ff, alpha: strength),
-                         stroke: NSColor(hex: 0xdcd5ff, alpha: strength), width: 1)
-            for index in 0..<9 {
-                let angle = Double(index) * 2 * .pi / 9 + time * 3
-                let color: UInt32 = index.isMultiple(of: 2) ? 0xff80b4 : 0x8ddefe
-                Draw.ellipse(g, 100 + cos(angle) * 80, 178 + sin(angle) * 43, 7, 7,
-                             fill: NSColor(hex: color, alpha: strength * (0.45 + 0.55 * abs(sin(angle)))))
+            // Keep subtle outer-perimeter sparkles clear of the dancer and raised pointing hand.
+            let sparkleColors: [UInt32] = [0xff80b4, 0xffda76, 0x8ddefe]
+            for index in 0..<6 {
+                let side: Double = index < 3 ? -1 : 1
+                let slot = Double(index % 3)
+                let drift = sin(time * 2.4 + Double(index) * 1.3) * 5
+                let x = 100 + side * (78 + 8 * cos(time * 1.9 + slot * 2.1))
+                let y = 172 + slot * 26 + drift
+                let radius = 1.8 + 2.8 * max(0, sin(time * 7.5 + Double(index) * 1.7))
+                g.setStrokeColor(NSColor(hex: sparkleColors[index % sparkleColors.count], alpha: strength * 0.78).cgColor)
+                g.setLineWidth(1.6)
+                g.move(to: CGPoint(x: x - radius, y: y))
+                g.addLine(to: CGPoint(x: x + radius, y: y))
+                g.move(to: CGPoint(x: x, y: y - radius))
+                g.addLine(to: CGPoint(x: x, y: y + radius))
+                g.strokePath()
             }
         case .finale:
             let colors: [UInt32] = [0xff7a9a, 0xffce64, 0x7ee3c2, 0x9ab2ff]

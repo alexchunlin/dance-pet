@@ -13,8 +13,8 @@ final class Astronaut: RiggedPet {
     static let rig = CharacterRig(limbs: [
         RigLimb(.foot, 84, 57, 77, 12, 26, 26, bend: -1, side: -1),
         RigLimb(.foot, 115, 57, 126, 12, 26, 26, bend: 1, side: 1),
-        RigLimb(.hand, 67, 94, 44, 51, 27, 26, bend: 1, side: -1, restJointDepth: 40),
-        RigLimb(.hand, 133, 94, 156, 51, 27, 26, bend: -1, side: 1, restJointDepth: 40)
+        RigLimb(.hand, 67, 94, 44, 51, 27, 26, bend: 1, side: -1),
+        RigLimb(.hand, 133, 94, 156, 51, 27, 26, bend: -1, side: 1)
     ])
 
     // k outline, w ivory ceramic, s shadow, a safety orange, v/b/g visor glass,

@@ -80,8 +80,8 @@ Pass `--claude` to have Thor follow local Claude Code activity instead. This mod
 
 | Capability | Where to see it |
 |---|---|
-| Follow a song | Dance Studio meters show kick, snare, hi-hat, bass, vocal-range energy, treble, onsets and brightness. These are estimates from the mix. A guitar can also register in the vocal range. |
-| Choose choreography | Sustained passages favor sways and rib slides. Busy hats over bass can trigger Dougie or Squat Twerk. Driving percussion brings out running steps, turns and breaking. The director selects on phrase boundaries and tracks recent moves. |
+| Follow a song | Multi-band comb-filter beat tracking locks onto BPM across kicks, snares, and acoustic strums. Dance Studio displays live BPM, detected genre, mood, and eight spectral meters (kick, snare, hi-hat, bass, vocal-range energy, treble, onsets, and brightness). |
+| Choose choreography | Real-time genre detection adapts choreography to **Country**, **Hip-Hop / Rap**, **Rock & Roll**, **Electronic**, **Pop / Funk**, and **Acoustic / Ballad** while scaling with section mood (Chill, Groove, Bass & hats, Driving). The director selects on phrase boundaries and tracks recent moves. |
 | Retarget 41 moves | Visor and Orbit Sprout share a score. Two-bone inverse kinematics (IK) places each character’s hands and feet using its own segment lengths. Compare the planted foot in Running Man, the supporting palm in a CC Kick-Out, and the chest-to-ankle wave in The Worm. [Full comparison reel](docs/pets/dance-reel.mp4) |
 | Show turns and isolations | Hips, ribs and head can face different directions. Eight views, knee bends and independent shoulder movement let a skin show its side and back. [Directional sheet](docs/pets/directional-views.png) · [Turns and hips](docs/pets/turns-and-hips.mp4) · [Hip-hop isolations](docs/pets/isolations.mp4) |
 | Handle props and longer actions | Lighter Sway strikes a lighter and carries it in the raised hand. Chomper starts planting after three minutes in one spot and can grow four companions. Right-click Chomper and choose **Preview a planting** to see the sequence. [Party and breaking tour](docs/pets/party-and-breaking.mp4) |

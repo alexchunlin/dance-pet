@@ -47,7 +47,11 @@ final class DanceEngine {
                                             snare: Double(s.snare), hiHat: Double(s.hiHat),
                                             bass: Double(s.bass), vocal: Double(s.vocal),
                                             treble: Double(s.treble), onset: Double(s.onset),
-                                            brightness: Double(s.brightness)) : DanceAudio()
+                                            brightness: Double(s.brightness),
+                                            subBass: Double(s.subBass),
+                                            midDensity: Double(s.midDensity),
+                                            roughness: Double(s.roughness),
+                                            pulseClarity: Double(s.pulseClarity)) : DanceAudio()
         var beat = false
 
         if s.beats != lastBeats {
@@ -67,6 +71,12 @@ final class DanceEngine {
             beat = true
         }
 
+        if hearing && s.tempoInterval >= 0.32 && s.tempoInterval <= 0.85 {
+            // Blend toward AudioAnalyzer's comb-filter tempo estimate for rapid lock-on.
+            let blend = beatIntervals.count < 3 ? 0.25 : 0.04
+            interval += (s.tempoInterval - interval) * blend
+        }
+
         let active = hearing || previewing
         let pulse = exp(-(now - lastBeatTime) * 5)
         let demo = DanceAudio(level: 0.48, kick: 0.55 + 0.45 * pulse, snare: 0.55 + 0.45 * pulse,
@@ -78,15 +88,19 @@ final class DanceEngine {
         if !allowDance { awake = 0 }
 
         let previousMood = director.mood
+        let previousGenre = director.genre
         director.listen(incoming, seconds: now - current.time, interval: interval)
+        let repertoire = director.activeRepertoire
         if director.mood != previousMood {
-            moodSwitchPending = !director.mood.repertoire.contains(move)
+            moodSwitchPending = !repertoire.contains(move)
+        } else if director.genre != previousGenre && director.genre != .auto && !repertoire.contains(move) {
+            moodSwitchPending = true
         }
         if let manualMove {
             moodSwitchPending = false
             select(manualMove, at: now)
         } else if hearing && director.mood == .chill && now - lastBeatTime > 2*interval
-                    && !MusicMood.chill.repertoire.contains(move) {
+                    && !repertoire.contains(move) {
             select(.chillSway, at: now)
         } else if hearing && beat && (beatCount - moveStartedOnBeat >= director.phraseBeats || moodSwitchPending) {
             select(director.next(after: move, audio: audio), at: now)
@@ -123,11 +137,11 @@ final class DanceEngine {
         }
         guard elapsed >= 0.20 && elapsed < 2.4 else { return }
         var folded = elapsed
-        while folded > 0.75 { folded *= 0.5 }
-        while folded < 0.33 { folded *= 2.0 }
-        if folded * 0.5 >= 0.33 && abs(folded * 0.5 - interval) <= interval * 0.18 {
+        while folded > 0.85 { folded *= 0.5 }
+        while folded < 0.32 { folded *= 2.0 }
+        if folded * 0.5 >= 0.32 && abs(folded * 0.5 - interval) <= interval * 0.18 {
             folded *= 0.5
-        } else if folded * 2.0 <= 0.75 && abs(folded * 2.0 - interval) <= interval * 0.18 {
+        } else if folded * 2.0 <= 0.85 && abs(folded * 2.0 - interval) <= interval * 0.18 {
             folded *= 2.0
         }
         beatIntervals.append(folded)

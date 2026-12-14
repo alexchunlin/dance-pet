@@ -65,10 +65,10 @@ struct BodyMovement {
         let snare = 0.65 + 0.35*dance.audio.snare
         switch move {
         case .daBlocBoy:
-            heading = 1.28
-            twist = -0.15+0.21*motion.leftHand.x
-            tilt = -0.21
-            swivel = 0.27
+            heading = 0.85
+            twist = -0.10 + 0.24 * motion.leftHand.x
+            tilt = 0.08 + 0.06 * motion.dip
+            swivel = 0.22
         case .overheadClap:
             heading = 0.18*quarter
             lift = 0.13*motion.clapContact
@@ -104,11 +104,12 @@ struct BodyMovement {
                 heading += 0.23*(cos(heading)-width)*sin(heading)
             }
             let t = beat.truncatingRemainder(dividingBy: 4)
-            let gather = smoothstep((t-0.57)/0.62)*(1-smoothstep((t-2.62)/0.55))
-            twist = -0.38*sin(.pi*min(1,t/0.76)) + 0.24*gather
-            // Keep sight of the initial direction, then whip the head through ahead of the ribs.
-            spot = gather * (1.70*smoothstep((t-1.63)/0.34) - 0.85)
-            tilt = 0.14*(1-gather)
+            // Ramp gather down cleanly before t = 2.60 so the head never overshoots past 360 deg.
+            let gather = smoothstep((t - 0.55) / 0.45) * (1 - smoothstep((t - 2.30) / 0.30))
+            twist = -0.12 * sin(.pi * min(1, t / 0.76)) + 0.08 * gather
+            // Natural dancer spotting (~31 deg) without neck-breaking whip or overshoot.
+            spot = gather * (1.10 * smoothstep((t - 1.62) / 0.30) - 0.55)
+            tilt = 0.10 * (1 - gather)
         case .chestHit:
             heading = 0.85
             slide = 0.20*hit*snare
@@ -139,12 +140,58 @@ struct BodyMovement {
             swivel = 0.56*sin(circle+0.52)
         case .downLock:
             let lock = Self.lockAmount(at: beat)
-            heading = 0.58
-            tilt = 0.49*lock
-            lift = -0.23*lock
-            bank = 0.12*lock
-            rise = -0.18*lock
-            depth = 0.16*lock
+            let cycle = beat.truncatingRemainder(dividingBy: 2)
+            let pointSide = Int(floor(beat / 2)).isMultiple(of: 2) ? 1.0 : -1.0
+            let rebound = smoothstep((cycle - 0.92) / 0.28) * (1 - smoothstep((cycle - 1.72) / 0.26))
+            heading = 0.42 * (1 - rebound) - 0.24 * pointSide * rebound
+            twist = 0.22 * pointSide * rebound
+            tilt = 0.49 * lock - 0.10 * rebound
+            lift = -0.23 * lock + 0.10 * rebound
+            bank = 0.12 * lock + 0.14 * pointSide * rebound
+            rise = -0.18 * lock
+            depth = 0.16 * lock
+        case .disco:
+            let pointingSide = Int(floor(beat / 4)).isMultiple(of: 2) ? 1.0 : -1.0
+            let high = Int(floor(beat)).isMultiple(of: 2)
+            let snap = smoothstep(count / 0.28)
+            let level = high ? (2 * snap - 1) : (1 - 2 * snap)
+            heading = -0.32 * pointingSide + 0.12 * level * pointingSide
+            twist = 0.20 * level * pointingSide
+            roll = -0.15 * pointingSide * (0.4 + 0.6 * level)
+            slide = -0.14 * pointingSide * level
+            bank = 0.16 * pointingSide * (0.35 + 0.65 * level)
+            lift = 0.08 * max(0, level)
+            tilt = -0.10 * level
+        case .shimmy:
+            let rapid = sin(4 * .pi * beat)
+            heading = 0.08 * alternating
+            twist = 0.14 * rapid
+            slide = 0.16 * rapid
+            bank = 0.24 * rapid
+            roll = -0.06 * rapid
+        case .robot:
+            let stepIdx = ((Int(floor(beat * 2)) % 4) + 4) % 4
+            let headings = [-0.46, 0.0, 0.46, 0.18]
+            let twists = [0.34, -0.28, -0.34, 0.26]
+            let banks = [-0.22, 0.18, 0.22, -0.14]
+            let tilts = [0.12, -0.08, 0.10, -0.14]
+            heading = headings[stepIdx]
+            twist = twists[stepIdx]
+            bank = banks[stepIdx]
+            tilt = tilts[stepIdx]
+        case .doubleHop:
+            let bounce = abs(sin(2 * .pi * beat))
+            heading = 0.24 * alternating
+            twist = -0.18 * alternating
+            lift = 0.10 * bounce
+            bank = 0.10 * alternating
+            tilt = -0.08 * bounce
+        case .chillSway:
+            heading = 0.16 * quarter
+            twist = -0.08 * quarter
+            roll = 0.09 * motion.weight
+            slide = 0.10 * motion.weight
+            bank = -0.08 * motion.weight
         case .runningMan:
             heading = .pi/2
             twist = -0.20 + 0.14*alternating
@@ -153,13 +200,13 @@ struct BodyMovement {
             heading = motion.facing * 1.73
             twist = -0.12 * motion.facing
         case .twerk:
-            let pop = sin(4 * .pi * beat)
-            heading = 2.54 + 0.48*quarter + 0.11*alternating
-            twist = -0.36 - 0.18*quarter
-            depth = (0.23 + 0.13*pop)*bass
-            rise = (0.04 + 0.105*pop)*bass
-            roll = 0.16*alternating
-            tilt = 0.46 - 0.12*pop
+            let snap = pow(0.5 + 0.5 * sin(4 * .pi * beat), 1.8) * 2 - 1
+            heading = 2.18 + 0.14 * quarter
+            twist = -0.36 - 0.12 * quarter
+            depth = (0.24 + 0.14 * snap) * bass
+            rise = (0.04 + 0.115 * snap) * bass
+            roll = 0.14 * alternating
+            tilt = 0.44 - 0.15 * snap
         case .bodyWave, .houseJack:
             heading = (move == .houseJack ? 0.78 : 1.12) + 0.16*quarter
             depth = 0.11*bass*pulse
@@ -183,18 +230,22 @@ struct BodyMovement {
         // Use the shortest arc when entering a new phrase. Filter in beat time so
         // a slow track gives the hips and shoulders the same fraction of a beat to settle.
         let awake = dance.awake
-        let follow = 1-exp(-8*elapsedBeats)
-        hips.approach(awake > 0.06 ? heading : 0, by: follow)
-        ribs.approach(awake > 0.06 ? heading+twist : 0, by: 1-exp(-11*elapsedBeats))
-        seatDepth += (depth*awake-seatDepth)*follow
-        hipLift += (rise*awake-hipLift)*follow
-        hipRoll += (roll*awake-hipRoll)*follow
-        pitch += (tilt*awake-pitch)*follow
-        let attack = 1-exp(-24*elapsedBeats)
-        ribSlide += (slide*awake-ribSlide)*follow
-        ribLift += (lift*awake-ribLift)*attack
-        shoulderBank += (bank*awake-shoulderBank)*attack
-        kneeSwivel += (swivel*awake-kneeSwivel)*follow
-        spotOffset += (spot*awake-spotOffset)*attack
+        let follow = 1 - exp(-8 * elapsedBeats)
+        let attack = 1 - exp(-24 * elapsedBeats)
+        let spinFollow = 1 - exp(-18 * elapsedBeats)
+        let hipsRate = move == .brightSpin ? spinFollow : (move == .robot ? attack : follow)
+        let ribsRate = move == .brightSpin ? spinFollow : (move == .robot ? attack : (1 - exp(-11 * elapsedBeats)))
+        let popRate = (move == .twerk || move == .robot) ? attack : follow
+        hips.approach(awake > 0.06 ? heading : 0, by: hipsRate)
+        ribs.approach(awake > 0.06 ? heading + twist : 0, by: ribsRate)
+        seatDepth += (depth * awake - seatDepth) * popRate
+        hipLift += (rise * awake - hipLift) * popRate
+        hipRoll += (roll * awake - hipRoll) * follow
+        pitch += (tilt * awake - pitch) * popRate
+        ribSlide += (slide * awake - ribSlide) * (move == .shimmy ? attack : follow)
+        ribLift += (lift * awake - ribLift) * attack
+        shoulderBank += (bank * awake - shoulderBank) * attack
+        kneeSwivel += (swivel * awake - kneeSwivel) * follow
+        spotOffset += (spot * awake - spotOffset) * attack
     }
 }

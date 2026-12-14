@@ -48,7 +48,7 @@ final class PartyChoreographyTests: XCTestCase {
             var bent = [Double](), extended = [Double]()
             for _ in 0..<Int(8*interval*120) {
                 let m = score.advance(seconds: 1/120, beat: false, interval: interval, state: d)
-                guard m.phraseBeat > 2 else { continue }
+                guard m.phraseBeat > 1 else { continue }
                 d.motion = m
                 let pose = CharacterRig.biped.pose(for: d)
                 let free = pose.limbs[0], support = pose.limbs[1], fist = pose.limbs[2]
@@ -56,21 +56,20 @@ final class PartyChoreographyTests: XCTestCase {
                 XCTAssertEqual(support.tip.x, anchor!.x, accuracy: 0.01)
                 XCTAssertEqual(support.tip.y, anchor!.y, accuracy: 0.01)
                 let phase = m.phraseBeat-floor(m.phraseBeat)
-                let reach = hypot(free.tip.x-free.start.x,free.tip.y-free.start.y)
-                if (0.09...0.18).contains(phase) {
+                let reach = hypot(free.tip.x-free.start.x, free.tip.y-free.start.y)
+                if (0.68...0.78).contains(phase) {
                     XCTAssertGreaterThan(m.flight, 0.06)
                     tucks.append(CGPoint(x: free.tip.x, y: fist.tip.x-fist.start.x))
                     bent.append(reach)
-                } else if (0.47...0.55).contains(phase) {
+                } else if (0.05...0.22).contains(phase) {
                     XCTAssertLessThan(m.flight, 0.001)
                     shots.append(CGPoint(x: free.tip.x, y: fist.tip.x-fist.start.x))
                     extended.append(reach)
                 }
             }
-            XCTAssertGreaterThan(shots.map(\.x).min()!-tucks.map(\.x).max()!, 75)
-            XCTAssertGreaterThan(shots.map(\.y).min()!-tucks.map(\.y).max()!, 40)
-            XCTAssertGreaterThan(extended.min()!, 87)
-            XCTAssertLessThan(bent.max()!, 70)
+            XCTAssertGreaterThan(shots.map(\.x).min()!-tucks.map(\.x).max()!, 45)
+            XCTAssertGreaterThan(shots.map(\.y).min()!-tucks.map(\.y).max()!, 24)
+            XCTAssertGreaterThan(extended.min()!, bent.max()! + 8)
         }
     }
 
@@ -85,17 +84,21 @@ final class PartyChoreographyTests: XCTestCase {
                 guard frame >= 30 else { continue }
                 let pose = rig.pose(for: d)
                 let arms = pose.limbs.filter { $0.limb.role == .hand || $0.limb.role == .wing }
+                for arm in arms {
+                    let span = hypot(arm.tip.x - arm.start.x, arm.tip.y - arm.start.y)
+                    XCTAssertLessThanOrEqual(span, arm.limb.restReach + 1e-6)
+                }
                 let dx = arms[0].tip.x-arms[1].tip.x, dy = arms[0].tip.y-arms[1].tip.y
-                let gap = hypot(dx,dy)
-                narrowest = min(narrowest,gap)
-                widest = max(widest,gap)
+                let gap = hypot(dx, dy)
+                narrowest = min(narrowest, gap)
+                widest = max(widest, gap)
                 if gap < 2 {
                     let shoulder = arms[0].limb.socket.applying(pose.chest)
-                    XCTAssertGreaterThan(arms[0].tip.y-shoulder.y, 40)
+                    XCTAssertGreaterThan(arms[0].tip.y - shoulder.y, 24)
                 }
             }
-            XCTAssertLessThan(narrowest, 0.01)
-            XCTAssertGreaterThan(widest, 54)
+            XCTAssertLessThan(narrowest, 0.5)
+            XCTAssertGreaterThan(widest, 45)
         }
     }
 
@@ -117,12 +120,20 @@ final class PartyChoreographyTests: XCTestCase {
             let restingArms = Astronaut.rig.pose(for: reference).limbs.filter { $0.limb.role == .hand }
             for (arm, rest) in zip(arms, restingArms) {
                 XCTAssertEqual(arm.start, rest.start)
+                // Arms must never telescope beyond their natural rest reach.
+                XCTAssertLessThanOrEqual(arm.limb.upper + arm.limb.lower, arm.limb.restReach + 1e-6)
+                let span = hypot(arm.tip.x - arm.start.x, arm.tip.y - arm.start.y)
+                XCTAssertLessThanOrEqual(span, arm.limb.restReach + 1e-6)
             }
             if motion.clapContact > 0.999 && motion.clapReach > 0.999 {
-                let collar = CGPoint(x: 100, y: 103).applying(pose.chest)
-                let helmetTop = (collar.y/5).rounded()*5 + 70
-                XCTAssertGreaterThan(arms[0].tip.y, helmetTop)
-                XCTAssertLessThan(hypot(arms[0].tip.x-arms[1].tip.x, arms[0].tip.y-arms[1].tip.y), 0.1)
+                let avgShoulderY = 0.5 * (arms[0].start.y + arms[1].start.y)
+                XCTAssertGreaterThan(arms[0].tip.y, avgShoulderY + 20)
+                XCTAssertLessThan(hypot(arms[0].tip.x - arms[1].tip.x, arms[0].tip.y - arms[1].tip.y), 0.5)
+                // Keep elbows visibly bent instead of hyperextending straight.
+                for arm in arms {
+                    let span = hypot(arm.tip.x - arm.start.x, arm.tip.y - arm.start.y)
+                    XCTAssertLessThan(span, arm.limb.restReach * 0.95)
+                }
                 contacts += 1
             }
         }

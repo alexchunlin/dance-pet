@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import ucrt
+#endif
 import XCTest
 @testable import DancePet
 
@@ -47,6 +50,26 @@ final class BodyMovementTests: XCTestCase {
         XCTAssertGreaterThan(peakKnee, 0.42)
         XCTAssertLessThan(headOffsets.min()!, -0.5)
         XCTAssertGreaterThan(headOffsets.max()!, 0.5)
+        // Spotting stays natural (~31 deg) without neck-breaking overshoot.
+        XCTAssertGreaterThan(headOffsets.min()!, -0.62)
+        XCTAssertLessThan(headOffsets.max()!, 0.62)
+    }
+
+    func testSpinKeepsHipsAndRibsSynchronizedWithoutHeadOvershoot() {
+        var dance = Snapshots.poses[1].dance
+        dance.move = .brightSpin
+        var score = DanceScore()
+        var maxTorsoLag = 0.0
+        for _ in 0..<120 {
+            let m = score.advance(seconds: 1/60, beat: false, interval: 0.5, state: dance)
+            let lag = abs(atan2(sin(m.body.ribs.yaw - m.body.hips.yaw), cos(m.body.ribs.yaw - m.body.hips.yaw)))
+            maxTorsoLag = max(maxTorsoLag, lag)
+            if m.phraseBeat >= 2.65 && m.phraseBeat <= 3.90 {
+                // Gather has ramped down before spin finishes; head must not overshoot past 360 deg.
+                XCTAssertLessThan(abs(m.body.head.yaw - m.body.ribs.yaw), 0.08)
+            }
+        }
+        XCTAssertLessThan(maxTorsoLag, 0.25)
     }
 
     func testChestHitAndRibSlideIsolateDifferentAxesOverPlantedFeet() {
@@ -92,6 +115,7 @@ final class BodyMovementTests: XCTestCase {
             }
             contacts = tips
             XCTAssertGreaterThan(m.body.hips.aspect, 2)
+            XCTAssertGreaterThan(abs(m.body.hips.lateral), 0.65)
             XCTAssertGreaterThan(abs(m.body.hips.yaw-m.body.ribs.yaw), 0.08)
             lifts.append(m.body.hipLift)
             depths.append(m.body.seatDepth)
