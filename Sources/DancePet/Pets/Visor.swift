@@ -1,4 +1,11 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// A low-resolution procedural skin. All clothing geometry is attached to solved joints.
 final class Visor: RiggedPet {

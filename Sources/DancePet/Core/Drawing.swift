@@ -1,4 +1,8 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 
 extension NSColor {
     /// `NSColor(hex: 0xe2683c)`
@@ -21,10 +25,22 @@ enum Draw {
 
     /// Text centred on a point.
     static func text(_ s: String, at p: CGPoint, size: CGFloat, color: NSColor, weight: NSFont.Weight = .bold) {
+        #if canImport(Cocoa)
         let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color]
         let str = s as NSString
         let sz = str.size(withAttributes: attrs)
         str.draw(at: CGPoint(x: p.x - sz.width / 2, y: p.y - sz.height / 2), withAttributes: attrs)
+        #elseif os(Windows)
+        CGContext.current?.drawTextCentered(s, at: p, size: size, color: color, weight: weight)
+        #endif
+    }
+
+    static func text(in g: CGContext, _ s: String, at p: CGPoint, size: CGFloat, color: NSColor, weight: NSFont.Weight = .bold) {
+        #if canImport(Cocoa)
+        text(s, at: p, size: size, color: color, weight: weight)
+        #elseif os(Windows)
+        g.drawTextCentered(s, at: p, size: size, color: color, weight: weight)
+        #endif
     }
 }
 

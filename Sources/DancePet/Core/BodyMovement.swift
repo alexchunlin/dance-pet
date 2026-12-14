@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import ucrt
+#endif
 
 /// Radians around the vertical axis. Positive angles turn the nose toward screen right.
 struct BodyBearing {

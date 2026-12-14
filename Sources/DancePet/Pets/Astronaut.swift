@@ -1,4 +1,11 @@
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// A little EVA suit with a greenhouse growing through its broken faceplate.
 final class Astronaut: RiggedPet {

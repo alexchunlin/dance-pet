@@ -1,5 +1,10 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// Image-space measurements, normalized to the performer's proportions at authoring time.
 /// There is no video decoder or pose detector in the desktop animation loop.

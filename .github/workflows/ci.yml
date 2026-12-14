@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: List pets
+        run: swift run DancePet --list
+
+      - name: Render and verify snapshots
+        run: |
+          swift run DancePet --snapshot snapshots
+          for pet in chomper visor astronaut sunny thor; do
+            for pose in asleep groove beat loud booped; do
+              file="snapshots/${pet}-${pose}.png"
+              test -s "$file" || { echo "Missing or empty snapshot: $file"; exit 1; }
+            done
+          done
+
+      - name: Build macOS app bundle
+        run: ./scripts/build-app.sh
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Swift
+        uses: SwiftyLab/setup-swift@v1
+        with:
+          swift-version: "latest"
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: List pets
+        run: swift run DancePet --list
+
+      - name: Render and verify snapshots
+        shell: pwsh
+        run: |
+          swift run DancePet --snapshot snapshots
+          $pets = @("chomper", "visor", "astronaut", "sunny", "thor")
+          $poses = @("asleep", "groove", "beat", "loud", "booped")
+          foreach ($pet in $pets) {
+            foreach ($pose in $poses) {
+              $file = Join-Path "snapshots" "${pet}-${pose}.png"
+              if (-not (Test-Path $file)) {
+                throw "Missing snapshot: $file"
+              }
+              $size = (Get-Item $file).Length
+              if ($size -le 0) {
+                throw "Empty snapshot: $file"
+              }
+            }
+          }
+          Write-Host "All 25 Windows snapshots rendered and verified."

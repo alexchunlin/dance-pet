@@ -1,4 +1,9 @@
+import Dispatch
+#if canImport(Cocoa)
 import Cocoa
+#else
+import Foundation
+#endif
 import XCTest
 @testable import DancePet
 
@@ -114,58 +119,42 @@ final class NearbyPartyTests: XCTestCase {
         XCTAssertNil(PartySprite.decode(Data([0])))
     }
 
-    func testBackupChannelResumesAtChunkBoundary() {
-        let payload = Data((0..<2345).map { UInt8(truncatingIfNeeded: $0) })
-        let receiver = PartyGATTLink(chunkSize: 20) { _ in false }
-        var capacity = 1
-        var delivered = [Data]()
-        receiver.received = {
-            guard case .sprite(let bytes) = $0 else { return XCTFail("Expected sprite") }
-            delivered.append(bytes)
-        }
-        let sender = PartyGATTLink(chunkSize: 20) { bytes in
-            guard capacity > 0 else { return false }
-            XCTAssertLessThanOrEqual(bytes.count, 20)
-            capacity -= 1
-            receiver.receive(bytes)
-            return true
-        }
-        sender.send(.sprite(payload))
-        sender.send(.sprite(Data([7])))
-        XCTAssertTrue(delivered.isEmpty)
-        for _ in 0..<125 { capacity = 1; sender.flush() }
-        XCTAssertEqual(delivered, [payload, Data([7])])
-        receiver.receive(Data([255, 255, 255, 255]))
-        XCTAssertTrue(receiver.closed)
-    }
+    func testEncryptedDuplexTCPStreamsUnderLoad() throws {
+        let (listener, port) = try PartyTCPSocket.listen(bindAddress: "127.0.0.1", port: 0)
+        defer { listener.close() }
 
-    func testDuplexStreamsUnderBackpressure() {
-        func pipe() -> (InputStream, OutputStream) {
-            var input: Unmanaged<CFReadStream>?
-            var output: Unmanaged<CFWriteStream>?
-            CFStreamCreateBoundPair(nil, &input, &output, 256)
-            return (input!.takeRetainedValue() as InputStream, output!.takeRetainedValue() as OutputStream)
-        }
-        let (incomingA, outgoingB) = pipe()
-        let (incomingB, outgoingA) = pipe()
-        let a = PartyStream(input: incomingA, output: outgoingA)
-        let b = PartyStream(input: incomingB, output: outgoingB)
-        let payload = Data((0..<12345).map { UInt8(truncatingIfNeeded: $0) })
-        let returned = expectation(description: "Control reply after fragmented frame")
-        b.received = { packet in
+        let clientSock = try PartyTCPSocket.connect(host: "127.0.0.1", port: port, timeoutSeconds: 3)
+        let accepted = try XCTUnwrap(listener.acceptConnection(timeoutMs: 2000))
+        let serverSock = accepted.socket
+
+        let k1 = try PartyCrypto.randomBytes(32)
+        let k2 = try PartyCrypto.randomBytes(32)
+        let hostCipher = try PartySessionCipher(sendKey: k1, recvKey: k2, isHost: true)
+        let guestCipher = try PartySessionCipher(sendKey: k2, recvKey: k1, isHost: false)
+
+        let callbackQueue = DispatchQueue(label: "test.party.duplex")
+        let hostStream = PartyStream(socket: serverSock, cipher: hostCipher, callbackQueue: callbackQueue)
+        let guestStream = PartyStream(socket: clientSock, cipher: guestCipher, callbackQueue: callbackQueue)
+
+        let payload = Data((0..<24567).map { UInt8(truncatingIfNeeded: $0) })
+        let returned = expectation(description: "Encrypted duplex reply after large sprite frame")
+
+        hostStream.received = { packet in
             guard case .sprite(let bytes) = packet else { return XCTFail("Expected a sprite") }
             XCTAssertEqual(bytes, payload)
-            b.send(.control(.leave))
+            hostStream.send(.control(.leave))
         }
-        a.received = { packet in
+        guestStream.received = { packet in
             guard case .control(.leave) = packet else { return XCTFail("Expected a reply") }
             returned.fulfill()
         }
-        a.open()
-        b.open()
-        defer { a.close(); b.close() }
-        a.send(.sprite(payload))
-        wait(for: [returned], timeout: 3)
+
+        hostStream.open()
+        guestStream.open()
+        defer { hostStream.close(); guestStream.close() }
+
+        guestStream.send(.sprite(payload))
+        wait(for: [returned], timeout: 5)
     }
 
     func testBundledPetsTransmitTransparentArtwork() throws {
@@ -177,8 +166,14 @@ final class NearbyPartyTests: XCTestCase {
                     pet.draw(in: g, dance: $0)
                 }
             })
+            // Verify RLE achieves meaningful compression over raw 72,000-byte RGBA8 frame.
+            XCTAssertLessThan(bytes.count, PartySprite.byteCount / 2, type.id)
             let image = try XCTUnwrap(PartySprite.decode(bytes))
+            #if canImport(Cocoa)
             let data = try XCTUnwrap(image.dataProvider?.data) as Data
+            #elseif os(Windows)
+            let data = try XCTUnwrap(image.copyRGBA())
+            #endif
             let alpha = stride(from: 3, to: data.count, by: 4).map { data[$0] }
             XCTAssertTrue(alpha.contains(0), type.id)
             XCTAssertTrue(alpha.contains(255), type.id)

@@ -1,6 +1,13 @@
+#if canImport(Accelerate)
 import Accelerate
+#endif
 import Foundation
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// Produces spectral envelopes and transients on the capture queue.
 final class AudioAnalyzer {
@@ -11,7 +18,11 @@ final class AudioAnalyzer {
     }
 
     private static let size = 2048
+    #if canImport(Accelerate)
     private let transform = vDSP_DFT_zop_CreateSetup(nil, vDSP_Length(size), .FORWARD)!
+    #else
+    private let fft = PortableFFT(size: AudioAnalyzer.size)
+    #endif
     private let window = (0..<size).map { index in
         Float(0.5 - 0.5 * cos(2 * .pi * Double(index) / Double(size)))
     }
@@ -31,7 +42,9 @@ final class AudioAnalyzer {
     private var level: Float = 0
     private var lastBeat: CFTimeInterval = -1
 
+    #if canImport(Accelerate)
     deinit { vDSP_DFT_DestroySetup(transform) }
+    #endif
 
     func ingest(
         left: UnsafePointer<Float>, leftStride: Int,
@@ -68,7 +81,11 @@ final class AudioAnalyzer {
             leftWindow[index] = left * window[index]
             rightWindow[index] = right * window[index]
         }
+        #if canImport(Accelerate)
         vDSP_DFT_Execute(transform, leftWindow, rightWindow, &real, &imaginary)
+        #else
+        fft.forward(inReal: leftWindow, inImag: rightWindow, outReal: &real, outImag: &imaginary)
+        #endif
 
         var power = [Double](repeating: 0, count: Band.allCases.count)
         var spectralPower = 0.0

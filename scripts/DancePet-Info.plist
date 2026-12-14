@@ -8,7 +8,7 @@
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>NSBluetoothAlwaysUsageDescription</key><string>Dance Pet uses Bluetooth to bring nearby friends’ pets to your dance party.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Dance Pet uses your local Wi-Fi network to bring friends’ pets to your dance party.</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

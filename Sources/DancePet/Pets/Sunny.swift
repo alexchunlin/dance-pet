@@ -3,6 +3,9 @@ import Cocoa
 #else
 import Foundation
 #endif
+#if os(Windows)
+import ucrt
+#endif
 
 /// A yellow penguin in a propeller cap, drawn as pixel art on a 40 × 50 grid. The propeller spins with the music
 /// and its beak opens to sing along.

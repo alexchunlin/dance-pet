@@ -1,3 +1,4 @@
+#if os(macOS)
 // Captures everything the Mac plays with ScreenCaptureKit (before it reaches speakers or Bluetooth)
 // and analyzes the frequency content and transients.
 
@@ -145,3 +146,4 @@ final class SystemAudio: NSObject, AudioSource, SCStreamOutput, SCStreamDelegate
         )
     }
 }
+#endif

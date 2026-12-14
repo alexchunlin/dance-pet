@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import ucrt
+#endif
 
 enum MusicMood: String {
     case chill = "Chill"

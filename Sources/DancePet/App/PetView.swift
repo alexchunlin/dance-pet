@@ -1,3 +1,4 @@
+#if os(macOS)
 import Cocoa
 
 /// Hosts the current pet: runs the 60 fps loop, draws the pet and handles drag, boop and the right-click menu.
@@ -33,6 +34,7 @@ final class PetView: NSView {
 
     private func tick() {
         let now = ProcessInfo.processInfo.systemUptime
+        (pet as? Thor)?.checkPrompt(at: now)
         let elapsed = now - lastTick
         lastTick = now
         if let origin = window?.frame.origin {
@@ -48,7 +50,8 @@ final class PetView: NSView {
         }
         let local = audio.state.snapshot()
         let frame = party.audio ?? local
-        if engine.update(frame) { pet.beat(engine.current) }
+        let allowDance = party.audio != nil || ((audio as? ClaudeActivity)?.working ?? true)
+        if engine.update(frame, allowDance: allowDance) { pet.beat(engine.current) }
         party.tick(now: now, local: local, hostWindow: window) {
             PartySprite.encode { self.drawPet(in: $0) }
         }
@@ -113,6 +116,8 @@ final class PetView: NSView {
         let m = NSMenu()
         let status: String = switch audio.status {
         case .starting: "Starting…"
+        case .listening where audio is ClaudeActivity:
+            (audio as? ClaudeActivity)?.working == true ? "Claude is working" : "Waiting for Claude"
         case .listening: audio is FakeAudio ? "● Fake beat (dev mode)" : "● Listening to system audio"
         case .needsPermission: "Needs Screen & System Audio Recording permission"
         case .failed(let e): "Error: \(e)"
@@ -120,7 +125,7 @@ final class PetView: NSView {
         m.addItem(withTitle: party.audio == nil ? status : "● Dancing to the party host’s audio", action: nil, keyEquivalent: "")
         m.addItem(item("Open Dance Studio…", #selector(showStudio), nil))
 
-        m.addItem(item("Nearby Dance Party…", #selector(showParty), nil))
+        m.addItem(item("Wi-Fi Dance Party…", #selector(showParty), nil))
 
         if let routine {
             m.addItem(item(routine.previewTitle, #selector(previewRoutine), nil))
@@ -141,8 +146,10 @@ final class PetView: NSView {
         }
 
         m.addItem(.separator())
-        m.addItem(item("Open Privacy Settings…", #selector(openSettings), nil))
-        m.addItem(item("Restart Listening", #selector(restartAudio), nil))
+        if audio is SystemAudio {
+            m.addItem(item("Open Privacy Settings…", #selector(openSettings), nil))
+            m.addItem(item("Restart Listening", #selector(restartAudio), nil))
+        }
         m.addItem(.separator())
         m.addItem(withTitle: "Quit Dance Pet", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return m
@@ -160,7 +167,7 @@ final class PetView: NSView {
         routine?.save()
         pet = type.init()
         routine = pet.makeRoutine()
-        UserDefaults.standard.set(id, forKey: "pet")
+        UserDefaults.standard.set(id, forKey: audio is ClaudeActivity ? "claudePet" : "pet")
     }
 
     @objc private func previewRoutine() { routine?.preview() }
@@ -207,3 +214,4 @@ final class PetView: NSView {
 
     @objc private func restartAudio() { audio.restart() }
 }
+#endif

@@ -1,5 +1,10 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Foundation
+#if os(Windows)
+import ucrt
+#endif
 
 enum LimbRole { case foot, hand, wing, stem }
 

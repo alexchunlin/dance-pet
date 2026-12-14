@@ -1,4 +1,4 @@
-import CoreBluetooth
+import Dispatch
 import Foundation
 
 protocol PartyConnection: AnyObject {
@@ -9,77 +9,220 @@ protocol PartyConnection: AnyObject {
     func close()
 }
 
-/// Stream callbacks run on the app's main run loop alongside the party state machine.
-final class PartyStream: NSObject, StreamDelegate, PartyConnection {
-    private let channel: CBL2CAPChannel?
-    private let input: InputStream
-    private let output: OutputStream
-    private var decoder = PartyDecoder()
-    private var pending = Data()
+/// Authenticated, encrypted, cross-platform TCP stream for Dance Party packets.
+/// Every frame is ChaCha20-Poly1305 AEAD encrypted with monotonic sequence numbers and bounded buffers.
+final class PartyStream: PartyConnection {
+    static let maxEncryptedFrameSize = 80_000
+    static let maxOutboundBufferSize = 160_000
+    static let maxReadsPerIteration = 16
+    static let maxReadBytesPerIteration = 64 * 1024
+
+    private let socket: PartyTCPSocket
+    private let callbackQueue: DispatchQueue
+    private let ioQueue: DispatchQueue
+    private let lock = NSLock()
+    private var cipher: PartySessionCipher
+    private var outbound = Data()
+    private var inbound = Data()
+    private var opened = false
     private var closed = false
+    private var onInternalClose: (() -> Void)?
+
     var received: ((PartyPacket) -> Void)?
     var ended: (() -> Void)?
 
-    convenience init(_ channel: CBL2CAPChannel) {
-        self.init(input: channel.inputStream, output: channel.outputStream, channel: channel)
-    }
-
-    init(input: InputStream, output: OutputStream, channel: CBL2CAPChannel? = nil) {
-        self.input = input
-        self.output = output
-        self.channel = channel
+    init(socket: PartyTCPSocket,
+         cipher: PartySessionCipher,
+         callbackQueue: DispatchQueue = .main,
+         onInternalClose: (() -> Void)? = nil) {
+        self.socket = socket
+        self.cipher = cipher
+        self.callbackQueue = callbackQueue
+        self.ioQueue = DispatchQueue(label: "dancepet.party.stream.\(UUID().uuidString)", qos: .userInitiated)
+        self.onInternalClose = onInternalClose
     }
 
     func open() {
-        for stream: Stream in [input, output] {
-            stream.delegate = self
-            stream.schedule(in: .main, forMode: .common)
-            stream.open()
+        lock.lock()
+        guard !opened && !closed else { lock.unlock(); return }
+        opened = true
+        lock.unlock()
+
+        socket.setNonBlocking(true)
+        socket.setNoDelay(true)
+
+        ioQueue.async { [weak self] in
+            self?.runIOLoop()
         }
     }
 
     func send(_ packet: PartyPacket) {
-        guard !closed else { return }
-        guard let bytes = packet.framed(), pending.count + bytes.count < 160000 else { close(); return }
-        pending.append(bytes)
-        flush()
-    }
-
-    private func flush() {
-        while !closed && !pending.isEmpty && output.hasSpaceAvailable {
-            let count = pending.withUnsafeBytes {
-                output.write($0.bindMemory(to: UInt8.self).baseAddress!, maxLength: $0.count)
+        var shouldClose = false
+        lock.lock()
+        if closed {
+            lock.unlock()
+            return
+        }
+        guard let body = packet.encodedBody() else {
+            lock.unlock()
+            close()
+            return
+        }
+        do {
+            let sealed = try cipher.encrypt(body)
+            guard sealed.count <= Self.maxEncryptedFrameSize else {
+                shouldClose = true
+                lock.unlock()
+                if shouldClose { close() }
+                return
             }
-            if count < 0 { close(); return }
-            if count == 0 { return }
-            pending.removeFirst(count)
+            var lenBE = UInt32(sealed.count).bigEndian
+            let frameSize = 4 + sealed.count
+            guard outbound.count + frameSize <= Self.maxOutboundBufferSize else {
+                shouldClose = true
+                lock.unlock()
+                if shouldClose { close() }
+                return
+            }
+            withUnsafeBytes(of: &lenBE) { outbound.append(contentsOf: $0) }
+            outbound.append(sealed)
+            // Attempt an immediate non-blocking flush for low latency.
+            if !flushLocked() {
+                shouldClose = true
+            }
+        } catch {
+            shouldClose = true
         }
-    }
-
-    func stream(_ aStream: Stream, handle eventCode: Stream.Event) {
-        guard !closed else { return }
-        switch eventCode {
-        case .hasBytesAvailable:
-            var bytes = [UInt8](repeating: 0, count: 8192)
-            let count = input.read(&bytes, maxLength: bytes.count)
-            guard count > 0 else { close(); return }
-            do {
-                for packet in try decoder.append(Data(bytes.prefix(count))) where !closed { received?(packet) }
-            } catch { close() }
-        case .hasSpaceAvailable: flush()
-        case .endEncountered, .errorOccurred: close()
-        default: break
-        }
+        lock.unlock()
+        if shouldClose { close() }
     }
 
     func close() {
-        guard !closed else { return }
+        lock.lock()
+        guard !closed else { lock.unlock(); return }
         closed = true
-        for stream: Stream in [input, output] {
-            stream.delegate = nil
-            stream.remove(from: .main, forMode: .common)
-            stream.close()
+        outbound.removeAll()
+        inbound.removeAll()
+        let internalClose = onInternalClose
+        onInternalClose = nil
+        lock.unlock()
+
+        socket.close()
+        internalClose?()
+
+        callbackQueue.async { [weak self] in
+            self?.ended?()
         }
-        ended?()
+    }
+
+    private func isClosed() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return closed
+    }
+
+    private func hasOutboundData() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return !outbound.isEmpty
+    }
+
+    /// Must be called while holding `lock`. Returns false on fatal write error.
+    private func flushLocked() -> Bool {
+        while !closed && !outbound.isEmpty {
+            let result = socket.tryWrite(outbound)
+            switch result {
+            case .wrote(let n):
+                if n <= 0 { return false }
+                outbound.removeFirst(n)
+            case .wouldBlock:
+                return true
+            case .closed, .error:
+                return false
+            }
+        }
+        return true
+    }
+
+    private func runIOLoop() {
+        var readBuf = [UInt8](repeating: 0, count: 16384)
+        while !isClosed() {
+            let wantWrite = hasOutboundData()
+            let ready = socket.pollEvents(wantRead: true, wantWrite: wantWrite, timeoutMs: 20)
+            if ready.error {
+                close()
+                return
+            }
+            if ready.writable {
+                lock.lock()
+                let ok = flushLocked()
+                lock.unlock()
+                if !ok {
+                    close()
+                    return
+                }
+            }
+            if ready.readable {
+                var readFailed = false
+                var decodedPackets = [PartyPacket]()
+                var readsThisTurn = 0
+                var bytesReadThisTurn = 0
+                while !isClosed()
+                    && readsThisTurn < Self.maxReadsPerIteration
+                    && bytesReadThisTurn < Self.maxReadBytesPerIteration {
+                    let result = socket.tryRead(into: &readBuf)
+                    switch result {
+                    case .read(let n):
+                        readsThisTurn += 1
+                        bytesReadThisTurn += n
+                        lock.lock()
+                        if closed {
+                            lock.unlock()
+                            return
+                        }
+                        inbound.append(contentsOf: readBuf.prefix(n))
+                        do {
+                            while inbound.count >= 4 {
+                                let length = inbound.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
+                                guard (16...Self.maxEncryptedFrameSize).contains(length) else {
+                                    throw PartyCryptoError.invalidCiphertext
+                                }
+                                guard inbound.count >= 4 + length else { break }
+                                let sealed = Data(inbound.dropFirst(4).prefix(length))
+                                let plaintext = try cipher.decrypt(sealed)
+                                let packet = try PartyPacket.decodeBody(plaintext)
+                                inbound.removeFirst(4 + length)
+                                decodedPackets.append(packet)
+                            }
+                        } catch {
+                            readFailed = true
+                        }
+                        lock.unlock()
+                        if readFailed {
+                            close()
+                            return
+                        }
+                    case .wouldBlock:
+                        break
+                    case .closed, .error:
+                        readFailed = true
+                    }
+                    if readFailed {
+                        close()
+                        return
+                    }
+                    if case .wouldBlock = result { break }
+                }
+
+                if !decodedPackets.isEmpty {
+                    let batch = decodedPackets
+                    callbackQueue.async { [weak self] in
+                        guard let self, !self.isClosed() else { return }
+                        for packet in batch {
+                            if self.isClosed() { break }
+                            self.received?(packet)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
