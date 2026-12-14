@@ -107,6 +107,8 @@ struct CGAffineTransform: Equatable {
 
     static let identity = CGAffineTransform(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
 
+    var isIdentity: Bool { self == .identity }
+
     init(a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) {
         self.a = a
         self.b = b
