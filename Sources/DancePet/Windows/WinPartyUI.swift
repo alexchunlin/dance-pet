@@ -231,7 +231,7 @@ final class WinPartyUI {
     private var guestClient: PartyGuestClient?
     private var discoveredHosts = [DiscoveredPartyHost]()
     private var pendingApprovals = [PartyPendingRequest]()
-    private var peers = [UUID: Peer]()
+    private var peers = [Foundation.UUID: Peer]()
     private var connectionDeadline: Double?
     private var status = "Host a Wi-Fi party or join a friend on the same network."
     private var afterReturn: (() -> Void)?
@@ -742,7 +742,7 @@ final class WinPartyUI {
         refreshUI()
     }
 
-    private func connectPeer(_ id: UUID, stream: PartyConnection) {
+    private func connectPeer(_ id: Foundation.UUID, stream: PartyConnection) {
         let hosting = mode == .hosting
         guard hosting || mode == .joining,
               peers[id] == nil,

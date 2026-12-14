@@ -804,7 +804,7 @@ final class PartyTCPSocket {
 // MARK: - Local Wi-Fi UDP Multicast Discovery (239.255.77.77:41234, TTL = 1)
 
 struct DiscoveredPartyHost: Equatable {
-    let id: UUID
+    let id: Foundation.UUID
     let name: String
     let ip: String
     let port: UInt16
@@ -813,7 +813,7 @@ struct DiscoveredPartyHost: Equatable {
 
 struct PartyDiscoveryPayload: Codable {
     let v: Int
-    let id: UUID
+    let id: Foundation.UUID
     let name: String
     let port: UInt16
 }
@@ -832,7 +832,7 @@ private final class PartyDiscoveryBeacon {
     private var running = false
     private var fd: PartyNativeSocket = partyInvalidSocket
 
-    init?(id: UUID, name: String, port: UInt16) {
+    init?(id: Foundation.UUID, name: String, port: UInt16) {
         let packet = PartyDiscoveryPayload(
             v: PartyHandshakeCore.protocolVersion,
             id: id,
@@ -910,7 +910,7 @@ final class PartyDiscoveryBrowser {
     private var fd: PartyNativeSocket = partyInvalidSocket
     private var closingFD = false
     private var activeOps = 0
-    private var hosts = [UUID: DiscoveredPartyHost]()
+    private var hosts = [Foundation.UUID: DiscoveredPartyHost]()
     var onUpdated: (([DiscoveredPartyHost]) -> Void)?
 
     init(callbackQueue: DispatchQueue = .main) {
@@ -1168,7 +1168,7 @@ final class PartyDiscoveryBrowser {
 
 /// Represents a cryptographically authenticated guest waiting for explicit host approval.
 final class PartyPendingRequest {
-    let id: UUID
+    let id: Foundation.UUID
     let guestName: String
     let peerIP: String
 
@@ -1176,7 +1176,7 @@ final class PartyPendingRequest {
     private let semaphore = DispatchSemaphore(value: 0)
     private var _decision: Bool?
 
-    init(id: UUID, guestName: String, peerIP: String) {
+    init(id: Foundation.UUID, guestName: String, peerIP: String) {
         self.id = id
         self.guestName = guestName
         self.peerIP = peerIP
@@ -1215,7 +1215,7 @@ final class PartyHostServer {
     static let defaultHandshakeTimeout: Double = 10.0
     static let defaultApprovalTimeout: Double = 30.0
 
-    let hostID = UUID()
+    let hostID = Foundation.UUID()
     let hostName: String
     let bindAddress: String
     let enableDiscovery: Bool
@@ -1236,10 +1236,10 @@ final class PartyHostServer {
     private var running = false
     private var listener: PartyTCPSocket?
     private var beacon: PartyDiscoveryBeacon?
-    private var activeGuests = Set<UUID>()
+    private var activeGuests = Set<Foundation.UUID>()
     private var pendingCount = 0
     private var pendingPerIP = [String: Int]()
-    private var pendingRequests = [UUID: PartyPendingRequest]()
+    private var pendingRequests = [Foundation.UUID: PartyPendingRequest]()
 
     var roomCode: String {
         lock.lock(); defer { lock.unlock() }
@@ -1254,8 +1254,8 @@ final class PartyHostServer {
     var onStarted: ((UInt16, String) -> Void)?
     var onRoomCodeRotated: ((String, Bool) -> Void)?
     var onApprovalRequested: ((PartyPendingRequest) -> Void)?
-    var onApprovalExpired: ((UUID) -> Void)?
-    var onGuestConnected: ((UUID, String, PartyConnection) -> Void)?
+    var onApprovalExpired: ((Foundation.UUID) -> Void)?
+    var onGuestConnected: ((Foundation.UUID, String, PartyConnection) -> Void)?
     var onAuthFailed: ((String, String) -> Void)?
     var onError: ((String) -> Void)?
 
@@ -1401,7 +1401,7 @@ final class PartyHostServer {
     }
 
     private func handleIncomingClient(socket: PartyTCPSocket, peerIP: String, roomCode: String, epoch: UInt64) {
-        let peerID = UUID()
+        let peerID = Foundation.UUID()
         var handedOffToStream = false
         defer {
             lock.lock()
@@ -1573,7 +1573,7 @@ final class PartyHostServer {
         }
     }
 
-    private func releaseGuestSlot(_ peerID: UUID) {
+    private func releaseGuestSlot(_ peerID: Foundation.UUID) {
         lock.lock()
         activeGuests.remove(peerID)
         lock.unlock()
@@ -1596,7 +1596,7 @@ final class PartyGuestClient {
 
     var onHostsUpdated: (([DiscoveredPartyHost]) -> Void)?
     var onStatusChanged: ((String) -> Void)?
-    var onConnected: ((UUID, String, PartyConnection) -> Void)?
+    var onConnected: ((Foundation.UUID, String, PartyConnection) -> Void)?
     var onFailed: ((String) -> Void)?
 
     init(handshakeTimeout: Double = 10.0,
@@ -1732,7 +1732,7 @@ final class PartyGuestClient {
             guard !isCancelled() else { return }
             let stream = PartyStream(socket: socket, cipher: cipher, callbackQueue: callbackQueue)
             handedOff = true
-            let sessionID = UUID()
+            let sessionID = Foundation.UUID()
             callbackQueue.async { [weak self] in
                 guard let self, !self.isCancelled() else { stream.close(); return }
                 self.onConnected?(sessionID, hostName, stream)

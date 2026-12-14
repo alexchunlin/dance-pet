@@ -9,7 +9,7 @@ import XCTest
 
 final class ClaudeActivityTests: XCTestCase {
     func testAnyWorkingSessionKeepsPetDancing() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(Foundation.UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let activity = ClaudeActivity(directory: directory)
