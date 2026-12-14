@@ -20,9 +20,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let defaults = UserDefaults.standard
-        let petType = PetRegistry.find(options.petID ?? (options.demo ? "chomper" : defaults.string(forKey: "pet") ?? "")) ?? PetRegistry.all[0]
         let bpm = options.fakeBPM ?? (options.demo ? 120 : nil)
-        audio = bpm.map { FakeAudio(bpm: $0) } ?? SystemAudio()
+        if let bpm {
+            audio = FakeAudio(bpm: bpm)
+        } else if options.claude {
+            audio = ClaudeActivity()
+        } else {
+            audio = SystemAudio()
+        }
 
         let saved = defaults.double(forKey: "scale")
         let scale = saved > 0 ? saved : 1
@@ -37,6 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.level = .floating
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
 
+        let petKey = audio is ClaudeActivity ? "claudePet" : "pet"
+        let defaultPet = audio is ClaudeActivity ? "thor" : PetRegistry.all[0].id
+        let savedPet = options.demo ? nil : defaults.string(forKey: petKey)
+        let petType = PetRegistry.find(options.petID ?? savedPet ?? defaultPet) ?? PetRegistry.all[0]
         let view = PetView(audio: audio, pet: petType.init())
         view.engine.manualMove = options.move
         view.scale = scale

@@ -6,12 +6,15 @@ struct Options {
     var fakeBPM: Double?
     var move: DanceMove?
     var snapshotDir: String?
+    var claude = false
     var demo = false
     var list = false
 
     static let help = """
     Usage: swift run DancePet [options]
 
+      --music             Dance to system playback (default)
+      --claude            Dance while any local Claude Code session is working
       --demo              Tour all dance moves with simulated audio and live meters
       --move <name>       Start on one move, e.g. --move runningMan
       --pet <id>          Start with this pet (see --list)
@@ -32,6 +35,8 @@ struct Options {
         }
         while i < args.count {
             switch args[i] {
+            case "--music": o.claude = false
+            case "--claude": o.claude = true
             case "--demo": o.demo = true
             case "--move":
                 guard let name = value(), let move = DanceMove.allCases.first(where: {

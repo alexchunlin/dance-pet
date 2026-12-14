@@ -11,7 +11,13 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "DancePet", path: "Sources/DancePet", resources: [.copy("Resources/motion.json")],
+            name: "DancePet", path: "Sources/DancePet",
+            exclude: ["Resources/thor.png"],
+            resources: [
+                .copy("Resources/motion.json"),
+                .copy("Resources/thor-dance.png"),
+                .copy("Resources/thunder.wav"),
+            ],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
                                            "-Xlinker", "__info_plist", "-Xlinker", infoPlist])]
         ),

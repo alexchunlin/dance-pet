@@ -2,10 +2,10 @@
 
 Dance Pet puts a character on your Mac desktop that dances to the music already playing through your speakers or headphones. Try Chomper’s swaying leaves, watch Visor’s feet slide through Running Man, or turn Orbit Sprout around to see the backpack behind its cracked helmet.
 
-| Chomper | Visor | Orbit Sprout |
-|:-:|:-:|:-:|
-| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> |
-| `chomper` | `visor` | `astronaut` |
+| Chomper | Visor | Orbit Sprout | Thor |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/pets/chomper.png" width="110" alt="Chomper, a spotted plant wearing sunglasses"> | <img src="docs/pets/visor.gif" width="110" alt="Visor dancing in a white suit"> | <img src="docs/pets/astronaut.png" width="110" alt="Orbit Sprout, an astronaut with a plant growing from its helmet"> | <img src="docs/pets/thor-dance.gif" width="110" alt="Thor throwing and recalling Mjolnir"> |
+| `chomper` | `visor` | `astronaut` | `thor` |
 
 ## Try it
 
@@ -35,6 +35,14 @@ Build and open `build/Dance Pet.app` on each Mac using `scripts/build-app.sh`. Y
 4. Choose **Bring My Pet Home** on the friend’s Mac or **End Party** on the host. The beam plays in reverse. While a pet is away, right-click its small landing pad to reopen the controls. If the radio drops, a four-second timeout starts the return automatically.
 
 The host sends beat counts and frequency envelopes over Bluetooth. Each friend’s Mac renders their own pet and sends back transparent frames, so the host can welcome a character they have never installed. The link carries no recorded audio or executable pet code. The visiting frame rate depends on the Bluetooth connection.
+
+## Thor
+
+Thor throws and recalls Mjolnir in a 16-beat routine with lightning and a thunderclap on release and catch. Play system music to drive his steps. [Watch the routine with sound](docs/pets/thor-thunder.mp4)
+
+Run `swift run DancePet --pet thor` and play a song through your speakers or headphones.
+
+Pass `--claude` to have Thor follow local Claude Code activity instead. This mode reads the live session status files written by recent Claude Code versions. For thunder when you submit a Claude prompt, run `./scripts/install-thunder-hook` once.
 
 ## What the engine can do
 
