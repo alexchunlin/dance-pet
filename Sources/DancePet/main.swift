@@ -5,6 +5,8 @@ import Foundation
 import Cocoa
 #elseif os(Windows)
 import ucrt
+#elseif os(Linux)
+import Glibc
 #endif
 
 let options = Options.parse(CommandLine.arguments)
@@ -26,4 +28,6 @@ app.setActivationPolicy(.accessory)   // no Dock icon; right-click the pet to qu
 app.run()
 #elseif os(Windows)
 WinApp(options: options).run()
+#elseif os(Linux)
+LinuxApp(options: options).run()
 #endif

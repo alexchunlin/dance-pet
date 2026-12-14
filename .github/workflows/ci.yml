@@ -81,3 +81,39 @@ jobs:
             }
           }
           Write-Host "All 25 Windows snapshots rendered and verified."
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    container: swift:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgtk-3-dev libpulse-dev
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      - name: List pets
+        run: swift run DancePet --list
+
+      - name: Render and verify snapshots
+        run: |
+          swift run DancePet --snapshot snapshots
+          for pet in chomper visor astronaut sunny thor; do
+            for pose in asleep groove beat loud booped; do
+              file="snapshots/${pet}-${pose}.png"
+              test -s "$file" || { echo "Missing or empty snapshot: $file"; exit 1; }
+            done
+          done
+          echo "All 25 Linux snapshots rendered and verified."

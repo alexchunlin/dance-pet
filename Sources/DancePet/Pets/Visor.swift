@@ -7,153 +7,402 @@ import Foundation
 import ucrt
 #endif
 
-/// A low-resolution procedural skin. All clothing geometry is attached to solved joints.
+/// Iconic retro pixel-art karate dancer skin. Clean silhouette, zero outlines, attached to solved joints.
 final class Visor: RiggedPet {
     static let id = "visor", displayName = "Visor", author = "Dance Pet"
     static let rig = CharacterRig.biped
-    private let canvas = CGContext(data: nil, width: 100, height: 125, bitsPerComponent: 8, bytesPerRow: 400,
-                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    private let white = NSColor(hex: 0xfffbf4).cgColor
-    private let shadow = NSColor(hex: 0xd5cbd2).cgColor
-    private let ink = NSColor(hex: 0x271c31).cgColor
-    private let coral = NSColor(hex: 0xe88097).cgColor
 
-    private func piece(_ points: [CGPoint], color: CGColor) {
+    private static let pixelWidth = 64
+    private static let pixelHeight = 80
+
+    private let canvas = CGContext(
+        data: nil,
+        width: Visor.pixelWidth,
+        height: Visor.pixelHeight,
+        bitsPerComponent: 8,
+        bytesPerRow: Visor.pixelWidth * 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    )!
+
+    private let white = NSColor(hex: 0xFFFFFF).cgColor
+    private let offWhite = NSColor(hex: 0xEAEFF6).cgColor
+    private let coral = NSColor(hex: 0xDE4D5F).cgColor
+    private let black = NSColor(hex: 0x000000).cgColor
+
+    private func fillPoly(_ points: [CGPoint], color: CGColor) {
+        guard points.count >= 3 else { return }
         canvas.beginPath()
         canvas.addLines(between: points)
         canvas.closePath()
         canvas.setFillColor(color)
-        canvas.setStrokeColor(ink)
-        canvas.setLineWidth(1.8)
-        canvas.drawPath(using: .fillStroke)
+        canvas.fillPath()
     }
 
-    private func cloth(from a: CGPoint, to b: CGPoint, cuff: Double, shoulder: Double, color: CGColor) {
-        let length = max(0.001, hypot(b.x-a.x, b.y-a.y))
-        let nx = -(b.y-a.y)/length, ny = (b.x-a.x)/length
-        func edge(_ t: Double, _ w: Double) -> CGPoint {
-            CGPoint(x: a.x+(b.x-a.x)*t+nx*w, y: a.y+(b.y-a.y)*t+ny*w)
+    private func fillCoords(_ coordinates: [(Double, Double)], color: CGColor) {
+        fillPoly(coordinates.map { CGPoint(x: $0.0, y: $0.1) }, color: color)
+    }
+
+    private func fillCircle(at p: CGPoint, radius: Double, color: CGColor) {
+        canvas.setFillColor(color)
+        canvas.fillEllipse(in: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
+    }
+
+    /// Draws a tapered, billowing gi fabric panel between two joints with zero outlines.
+    private func fabricSegment(from a: CGPoint, to b: CGPoint, startW: Double, midW: Double, endW: Double,
+                               startPad: Double = 0.04, endPad: Double = 0.0, color: CGColor) {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let length = max(0.001, hypot(dx, dy))
+        let nx = -dy / length, ny = dx / length
+        func pt(_ t: Double, _ w: Double) -> CGPoint {
+            CGPoint(x: a.x + dx * t + nx * w, y: a.y + dy * t + ny * w)
         }
-        piece([edge(-0.04, shoulder), edge(0.45, shoulder+2), edge(1,cuff),
-               edge(1,-cuff), edge(0.55,-shoulder-1), edge(-0.04,-shoulder)], color: color)
+        fillPoly([
+            pt(-startPad, startW),
+            pt(0.45, midW),
+            pt(1.0 + endPad, endW),
+            pt(1.0 + endPad, -endW),
+            pt(0.45, -midW),
+            pt(-startPad, -startW)
+        ], color: color)
     }
 
-    private func limb(_ p: LimbPose, far: Bool, dance: DanceState) {
-        let foot = p.limb.role == .foot
-        let fabric = far ? shadow : white
-        cloth(from: p.start, to: p.joint, cuff: foot ? 8 : 6, shoulder: foot ? 9 : 7, color: fabric)
-        cloth(from: p.joint, to: p.tip, cuff: foot ? 5 : 3, shoulder: foot ? 8 : 6, color: fabric)
-        // Join the two cloth panels at the knee or elbow.
-        let radius = foot ? 6.0 : 4.5
-        canvas.setFillColor(fabric)
-        canvas.fillEllipse(in: CGRect(x: p.joint.x-radius, y: p.joint.y-radius, width: radius*2, height: radius*2))
+    private func drawFoot(at tip: CGPoint, side: Double, dance: DanceState) {
         let hips = dance.motion?.body.hips ?? BodyBearing()
         let swivel = dance.motion?.shoeSwivel ?? 0
-        let shoe = BodyBearing(yaw: hips.yaw+swivel*1.36)
-        let direction = shoe.lateral + p.limb.side*shoe.frontal*0.72
-        let heel = (p.limb.side < 0 ? dance.motion?.leftHeel : dance.motion?.rightHeel) ?? 0
-        let end = CGPoint(x: p.tip.x + (foot ? direction*(11-6*heel) : (p.tip.x-p.joint.x)*0.17),
-                          y: p.tip.y + (foot ? -3-7*heel : (p.tip.y-p.joint.y)*0.17))
-        cloth(from: p.tip, to: end, cuff: foot ? 3 : 2, shoulder: foot ? 4 : 3, color: coral)
+        let shoe = BodyBearing(yaw: hips.yaw + swivel * 1.36)
+        let rawDir = shoe.lateral + side * shoe.frontal * 0.72
+        let heel = (side < 0 ? dance.motion?.leftHeel : dance.motion?.rightHeel) ?? 0
+
+        let c = canvas
+        c.saveGState()
+        c.translateBy(x: tip.x, y: tip.y)
+
+        if abs(rawDir) < 0.22 {
+            // Straight-on bare coral foot with clean ankle step.
+            let tiltY = -heel * 3.5
+            fillCoords([
+                (-3.6, 5.5), (3.6, 5.5),
+                (4.2, -1.5), (5.8, -2.8 + tiltY),
+                (5.5, -5.8 + tiltY), (-5.5, -5.8 + tiltY),
+                (-5.8, -2.8 + tiltY), (-4.2, -1.5)
+            ], color: coral)
+        } else {
+            let sign: Double = rawDir >= 0 ? 1.0 : -1.0
+            let stretch = 0.78 + 0.30 * min(1.0, abs(rawDir))
+            // Lift heel or toe cleanly during Moonwalk / Toe-Heel.
+            c.rotate(by: -sign * heel * 0.42)
+            c.scaleBy(x: sign * stretch, y: 1.0)
+            // Classic bare coral flat pixel foot: visible ankle neck + flat horizontal sole + toe.
+            fillCoords([
+                (-3.4, 5.8),
+                (3.2, 5.8),
+                (3.8, -1.5),
+                (8.5, -2.2),
+                (14.5, -2.5),
+                (14.5, -5.8),
+                (-4.8, -5.8),
+                (-4.8, -2.2),
+                (-3.6, -1.5)
+            ], color: coral)
+        }
+        c.restoreGState()
+    }
+
+    private func drawHand(_ p: LimbPose) {
+        let dx = p.tip.x - p.joint.x, dy = p.tip.y - p.joint.y
+        let length = hypot(dx, dy)
+        let ux: Double, uy: Double
+        if length > 1.0 {
+            ux = dx / length
+            uy = dy / length
+        } else {
+            ux = p.limb.side
+            uy = -0.3
+        }
+        // Perpendicular pointing inward/downward for the curled karate thumb/finger silhouette.
+        var nx = -uy, ny = ux
+        if ny > 0 { nx = -nx; ny = -ny }
+
+        func pt(_ along: Double, _ across: Double) -> CGPoint {
+            CGPoint(x: p.tip.x + ux * along + nx * across, y: p.tip.y + uy * along + ny * across)
+        }
+
+        // Sleek bare coral karate hand: wrist cuff -> tapered blade -> subtle curled thumb.
+        fillPoly([
+            pt(-2.5, -3.0),
+            pt(4.5, -3.4),
+            pt(11.8, -2.2),
+            pt(12.4, 1.0),
+            pt(8.2, 2.4),
+            pt(6.2, 5.4),
+            pt(3.2, 4.8),
+            pt(2.0, 2.4),
+            pt(-2.5, 2.8)
+        ], color: coral)
+    }
+
+    private func drawLeg(_ p: LimbPose, far: Bool, hips: BodyBearing, dance: DanceState) {
+        let fabric = (far && abs(hips.lateral) > 0.22) ? offWhite : white
+        // Bare coral foot below the crisp ankle cuff.
+        drawFoot(at: p.tip, side: p.limb.side, dance: dance)
+        // Wide baggy karate thighs tapering smoothly down to crisp white ankle cuffs.
+        fillCircle(at: p.start, radius: 12.0, color: fabric)
+        fabricSegment(from: p.start, to: p.joint, startW: 12.8, midW: 13.5, endW: 10.2, startPad: 0.05, color: fabric)
+        fillCircle(at: p.joint, radius: 10.0, color: fabric)
+        fabricSegment(from: p.joint, to: p.tip, startW: 10.2, midW: 10.5, endW: 5.8, startPad: 0.02, endPad: -0.08, color: fabric)
+    }
+
+    private func drawArm(_ p: LimbPose, far: Bool, ribs: BodyBearing) {
+        let fabric = (far && abs(ribs.lateral) > 0.22) ? offWhite : white
+        // Bare coral karate hand extending cleanly from the white sleeve cuff.
+        drawHand(p)
+        // Seamless white gi sleeve from broad shoulder to tapered wrist cuff.
+        fillCircle(at: p.start, radius: 9.2, color: fabric)
+        fabricSegment(from: p.start, to: p.joint, startW: 9.0, midW: 8.8, endW: 7.4, startPad: 0.05, color: fabric)
+        fillCircle(at: p.joint, radius: 7.2, color: fabric)
+        fabricSegment(from: p.joint, to: p.tip, startW: 7.2, midW: 6.8, endW: 5.0, startPad: 0.02, endPad: -0.04, color: fabric)
+    }
+
+    private func drawFloorShadow(pose: RigPose, dance d: DanceState) {
+        // Hide the local ground shadow when RiggedPet rotates the stage for floorwork (.worm, .kickout).
+        guard pose.stage.isIdentity else { return }
+        let feet = pose.limbs.filter { $0.limb.role == .foot }
+        guard feet.count >= 2 else { return }
+        let minX = min(feet[0].tip.x, feet[1].tip.x)
+        let maxX = max(feet[0].tip.x, feet[1].tip.x)
+        let midX = (minX + maxX) * 0.5
+        let lowestY = min(feet[0].tip.y, feet[1].tip.y)
+        let lift = max(0.0, lowestY - 13.0)
+        let span = min(96.0, max(54.0, (maxX - minX) + 18.0))
+        let height = 7.5
+        let alpha = 0.58 * max(0.25, 1.0 - lift / 60.0)
+        canvas.setFillColor(NSColor(hex: 0x000000, alpha: alpha).cgColor)
+        canvas.fillEllipse(in: CGRect(x: midX - span * 0.5, y: 7.5 - height * 0.5, width: span, height: height))
+    }
+
+    private func drawEye(at worldPoint: CGPoint, dance d: DanceState) {
+        let px = Double(PetCanvas.size.width) / Double(Self.pixelWidth)
+        canvas.setFillColor(black)
+        if d.isBooped {
+            // Expressive 1x2 wide/alert pixel eye on boop (wakes even when booped asleep).
+            let gx = floor(worldPoint.x / px) * px
+            let gy = floor((worldPoint.y - px * 0.5) / px) * px
+            canvas.fill(CGRect(x: gx, y: gy, width: px, height: px * 2.0))
+        } else if d.isAsleep {
+            // Razor-sharp 2x1 horizontal blink/sleep line.
+            let gx = floor((worldPoint.x - px * 0.5) / px) * px
+            let gy = floor(worldPoint.y / px) * px
+            canvas.fill(CGRect(x: gx, y: gy, width: px * 2.0, height: px))
+        } else {
+            // Single razor-sharp 1x1 pixel eye matching the Karateka reference.
+            let gx = floor(worldPoint.x / px) * px
+            let gy = floor(worldPoint.y / px) * px
+            canvas.fill(CGRect(x: gx, y: gy, width: px, height: px))
+        }
+    }
+
+    private func drawHead(pose: RigPose, dance d: DanceState) {
+        let c = canvas
+        let collar = CGPoint(x: 101, y: 156).applying(pose.chest)
+        let angle = atan2(pose.chest.b, pose.chest.a)
+        let gaze = pose.body.head
+
+        var headTransform = CGAffineTransform(translationX: collar.x, y: collar.y)
+            .rotated(by: angle)
+            .translatedBy(x: -101, y: -156 - d.landing * 2.5)
+        if gaze.mirrored {
+            headTransform = headTransform.translatedBy(x: 202, y: 0).scaledBy(x: -1, y: 1)
+        }
+
+        c.saveGState()
+        // Rigidly anchored at the displaced collar so the head keeps its sleek
+        // retro proportions during chest shear, isolations, and spins.
+        c.concatenate(headTransform)
+
+        var eyeLocal: CGPoint?
+        switch gaze.aspect {
+        case 0:
+            // Iconic Karateka head: sleek white hood on back & bold flat sweeping top crest,
+            // clean coral-red face extending to the front edge, single crisp pixel eye.
+            fillCoords([
+                (89, 155), (88, 190), (92, 195), (116, 195),
+                (116, 189), (113, 187), (113, 161), (108, 155)
+            ], color: white)
+            fillCoords([
+                (99, 187), (113, 187), (113, 162), (107, 157), (99, 159)
+            ], color: coral)
+            eyeLocal = CGPoint(x: 106.5, y: 181.5)
+        case 1:
+            // Front-quarter facing right: clean vertical coral face & sweeping flat brow crest.
+            fillCoords([
+                (88, 155), (87, 190), (91, 195), (117, 195),
+                (117, 189), (114, 187), (114, 161), (108, 155)
+            ], color: white)
+            fillCoords([
+                (100, 187), (114, 187), (114, 162), (108, 157), (100, 159)
+            ], color: coral)
+            eyeLocal = CGPoint(x: 108.5, y: 181.5)
+        case 2:
+            // Profile facing right: crisp sweeping flat top crest & sleek profile face.
+            fillCoords([
+                (88, 155), (87, 190), (91, 195), (118, 195),
+                (118, 189), (115, 187), (115, 161), (107, 155)
+            ], color: white)
+            fillCoords([
+                (101, 187), (115, 187), (115, 162), (108, 157), (101, 160)
+            ], color: coral)
+            eyeLocal = CGPoint(x: 110.5, y: 181.5)
+        case 3:
+            // Back-quarter: sleek white hood with subtle cool off-white back contour & slim coral cheek sliver.
+            fillCoords([
+                (88, 155), (87, 190), (91, 195), (115, 195),
+                (116, 188), (114, 160), (107, 155)
+            ], color: white)
+            fillCoords([
+                (89, 160), (88, 187), (95, 187), (95, 158)
+            ], color: offWhite)
+            fillCoords([
+                (112, 184), (116, 182), (116, 167), (112, 165)
+            ], color: coral)
+        default:
+            // Full back view: clean white martial-arts hood silhouette.
+            fillCoords([
+                (88, 155), (87, 190), (92, 195), (112, 195),
+                (116, 190), (115, 155)
+            ], color: white)
+            fillCoords([
+                (91, 163), (112, 163), (112, 158), (91, 158)
+            ], color: offWhite)
+        }
+
+        c.restoreGState()
+
+        if let eyeLocal {
+            drawEye(at: eyeLocal.applying(headTransform), dance: d)
+        }
+    }
+
+    private func drawBelt(hips: BodyBearing, body: BodyMovement, dance d: DanceState) {
+        // Thin crisp horizontal black belt snugly tied right at the waist.
+        fillCoords([
+            (86.5, 108.0), (113.5, 108.0),
+            (113.5, 104.0), (86.5, 104.0)
+        ], color: black)
+
+        // Two slender black belt tails hanging down over the front of the white pants (hidden on back views).
+        guard hips.aspect <= 2 else { return }
+
+        let knotX: Double
+        switch hips.aspect {
+        case 0: knotX = 102.0
+        case 1: knotX = 105.5
+        default: knotX = 109.5
+        }
+
+        let motionWeight = d.motion?.weight ?? 0
+        let sway = motionWeight * 4.5 + body.hipRoll * 12.0 + (hips.mirrored ? -1.0 : 1.0) * hips.lateral * 1.8
+
+        // Compact knot right under the belt band.
+        fillCoords([
+            (knotX - 3.0, 105.0), (knotX + 3.0, 105.0),
+            (knotX + 2.6, 101.2), (knotX - 2.6, 101.2)
+        ], color: black)
+
+        // Left belt tail: slender 1-pixel ribbon curving slightly outward-left.
+        let leftTipX = knotX - 9.8 + sway
+        fillCoords([
+            (knotX - 3.6, 102.0), (knotX - 0.8, 102.0),
+            (leftTipX + 2.9, 82.5), (leftTipX, 82.5)
+        ], color: black)
+
+        // Right belt tail: slender 1-pixel ribbon with a crisp white gap between the two tails.
+        let rightTipX = knotX + 2.6 + sway * 0.7
+        fillCoords([
+            (knotX + 1.4, 102.0), (knotX + 4.2, 102.0),
+            (rightTipX + 2.8, 80.0), (rightTipX, 80.0)
+        ], color: black)
     }
 
     func draw(in g: CGContext, pose: RigPose, dance d: DanceState) {
         let c = canvas
         c.saveGState()
-        c.clear(CGRect(x: 0, y: 0, width: 100, height: 125))
-        c.scaleBy(x: 0.5, y: 0.5)
+        c.clear(CGRect(x: 0, y: 0, width: Self.pixelWidth, height: Self.pixelHeight))
+        c.scaleBy(x: Double(Self.pixelWidth) / Double(PetCanvas.size.width),
+                  y: Double(Self.pixelHeight) / Double(PetCanvas.size.height))
         c.setShouldAntialias(false)
-        c.setLineJoin(.round)
-        let ribs = pose.body.ribs, hips = pose.body.hips
-        for leg in pose.limbs where leg.limb.role == .foot && leg.limb.side != hips.nearSide {
-            limb(leg, far: true, dance: d)
-        }
-        for arm in pose.limbs where arm.limb.role == .hand && arm.limb.side != ribs.nearSide {
-            limb(arm, far: true, dance: d)
-        }
-        for leg in pose.limbs where leg.limb.role == .foot && leg.limb.side == hips.nearSide {
-            limb(leg, far: false, dance: d)
-        }
 
-        func silhouette(_ coordinates: [(Double, Double)], _ color: CGColor) {
-            piece(coordinates.map { CGPoint(x: $0.0, y: $0.1) }, color: color)
-        }
+        let ribs = pose.body.ribs
+        let hips = pose.body.hips
+
         func mirror(_ bearing: BodyBearing) {
             if bearing.mirrored {
                 c.translateBy(x: 200, y: 0)
                 c.scaleBy(x: -1, y: 1)
             }
         }
-        c.saveGState()
-        c.concatenate(pose.chest)
-        mirror(ribs)
-        silhouette([(88,97),(80,139),(78,150),(94,160),(108,162),(122,154),(118,139),(110,97)], white)
-        if ribs.aspect >= 3 {
-            silhouette([(80,149),(94,156),(105,155),(119,151),(118,146),(102,150),(82,143)], shadow)
-            silhouette([(98,149),(102,149),(104,111),(101,112)], shadow)
-        } else if ribs.aspect >= 1 {
-            silhouette([(104,158),(115,156),(121,152),(114,137),(110,143)], shadow)
-        }
-        c.restoreGState()
-        c.saveGState()
-        // Attach the hood at the displaced collar, but give it a rigid silhouette
-        // when the jacket stretches or shears during a chest isolation.
-        let collar = CGPoint(x: 101, y: 156).applying(pose.chest)
-        c.translateBy(x: collar.x, y: collar.y)
-        c.rotate(by: atan2(pose.chest.b, pose.chest.a))
-        c.scaleBy(x: hypot(pose.chest.a, pose.chest.b), y: 1)
-        c.translateBy(x: -101, y: -156)
-        let gaze = pose.body.head
-        mirror(gaze)
-        // A hood retains its rounded depth even when the jacket turns edge-on.
-        c.translateBy(x: 101 + abs(gaze.lateral)*4, y: -d.landing*3)
-        c.scaleBy(x: 1 + 0.55*abs(gaze.lateral), y: 1)
-        c.translateBy(x: -101, y: 0)
-        switch gaze.aspect {
-        case 0, 1:
-            silhouette([(89,157),(87,180),(92,192),(111,194),(119,188),(118,165),(109,155)], white)
-            let x = Double(gaze.aspect)*5
-            silhouette([(94+x,182),(114+x,182),(114+x,168),(107+x,161),(97+x,165)], coral)
-            c.setFillColor(ink)
-            c.fill(CGRect(x: 104+x, y: 176, width: 4, height: d.isAsleep ? 1 : 3))
-        case 2:
-            silhouette([(89,157),(86,176),(91,190),(106,194),(118,188),(119,180),(124,173),(118,171),(116,161),(105,156)], white)
-            silhouette([(112,182),(119,182),(122,174),(116,171),(115,163),(110,166)], coral)
-        case 3:
-            silhouette([(88,158),(85,179),(92,191),(108,194),(119,187),(120,169),(113,157)], white)
-            silhouette([(88,180),(95,184),(111,183),(118,180),(117,177),(94,179),(88,175)], shadow)
-            silhouette([(118,179),(121,177),(119,167),(117,169)], coral)
-        default:
-            silhouette([(88,158),(85,178),(90,190),(101,194),(114,191),(119,180),(116,158),(103,153)], white)
-            silhouette([(87,180),(101,184),(118,180),(118,176),(102,179),(87,176)], shadow)
-        }
-        c.restoreGState()
 
+        // 1. Subtle flat dark oval floor shadow anchored beneath the feet.
+        drawFloorShadow(pose: pose, dance: d)
+
+        // 2. Far leg & far arm behind the body.
+        for leg in pose.limbs where leg.limb.role == .foot && leg.limb.side != hips.nearSide {
+            drawLeg(leg, far: true, hips: hips, dance: d)
+        }
+        for arm in pose.limbs where arm.limb.role == .hand && arm.limb.side != ribs.nearSide {
+            drawArm(arm, far: true, ribs: ribs)
+        }
+
+        // 3. Near leg.
+        for leg in pose.limbs where leg.limb.role == .foot && leg.limb.side == hips.nearSide {
+            drawLeg(leg, far: false, hips: hips, dance: d)
+        }
+
+        // 4. White karate gi hips / upper trousers (seamless, no outline, no black diaper).
         c.saveGState()
         c.concatenate(pose.torso)
         mirror(hips)
-        // The seat projects farther toward the viewer in a rear stance. Anchor the
-        // waistband while the trouser volume moves below it.
-        let fullness = max(0, -hips.frontal)*max(0,pose.body.seatDepth)
+        let fullness = max(0.0, -hips.frontal) * max(0.0, pose.body.seatDepth)
         c.translateBy(x: 100, y: 107)
-        c.scaleBy(x: 1 + 0.70*fullness, y: 1 + 0.96*fullness)
+        c.scaleBy(x: 1.0 + 0.65 * fullness, y: 1.0 + 0.85 * fullness)
         c.translateBy(x: -100, y: -107)
-        let seat = abs(hips.lateral) * (5 + 32*max(0,pose.body.seatDepth))
-        silhouette([(84,108),(112,109),(117,97),(114,89),(104,83),(94,85),(83-seat,91),(80-seat,97)], white)
-        silhouette([(83,107),(113,108),(115,105),(82,103)], ink)
-        if hips.aspect >= 3 {
-            silhouette([(85-seat,98),(95,98),(94,91),(88-seat,90)], shadow)
-            silhouette([(103,99),(113,99),(112,93),(105,91)], shadow)
-        } else if hips.aspect == 2 {
-            silhouette([(84-seat,99),(93,100),(92,93),(86-seat,92)], shadow)
-        } else {
-            silhouette([(98,104),(102,104),(106,88),(103,84),(100,96),(96,87),(93,89)], ink)
-        }
+        let seat = abs(hips.lateral) * (4.0 + 28.0 * max(0.0, pose.body.seatDepth))
+        fillCoords([
+            (85.5, 108), (114.5, 108),
+            (122, 96), (119, 86),
+            (105, 84), (95, 84),
+            (80 - seat, 88), (78 - seat, 97)
+        ], color: white)
         c.restoreGState()
+
+        // 5. White karate gi jacket torso: broad confident shoulders tapering cleanly into the waist.
+        c.saveGState()
+        c.concatenate(pose.chest)
+        mirror(ribs)
+        fillCoords([
+            (86.5, 104), (82.5, 134), (77.5, 149),
+            (87, 158), (114, 158), (123.5, 151),
+            (119.5, 134), (113.5, 104)
+        ], color: white)
+        c.restoreGState()
+
+        // 6. Thin black martial-arts belt & swaying tails tied snugly at the waist.
+        c.saveGState()
+        c.concatenate(pose.torso)
+        mirror(hips)
+        drawBelt(hips: hips, body: pose.body, dance: d)
+        c.restoreGState()
+
+        // 7. Sleek martial-arts head & hood.
+        drawHead(pose: pose, dance: d)
+
+        // 8. Near arm in front of the torso.
         for arm in pose.limbs where arm.limb.role == .hand && arm.limb.side == ribs.nearSide {
-            limb(arm, far: false, dance: d)
+            drawArm(arm, far: false, ribs: ribs)
         }
+
         c.restoreGState()
+
         if let frame = c.makeImage() {
             g.saveGState()
             g.interpolationQuality = .none

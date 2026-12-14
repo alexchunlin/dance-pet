@@ -11,10 +11,10 @@ enum MusicMood: String {
 
     var repertoire: [DanceMove] {
         switch self {
-        case .chill: [.chillSway, .ribSlide, .bodyWave, .lighterSway, .stepTouch, .vocalSway]
-        case .groove: [.boogalooRoll, .fresno, .dougie, .ribSlide, .grapevine, .toeHeel, .sprinkler, .overheadClap, .cabbagePatch, .twist]
-        case .bass: [.dougie, .twerk, .chestHit, .downLock, .boogalooRoll, .fresno, .kickout]
-        case .driving: [.houseJack, .runningMan, .downLock, .brightSpin, .fresno, .chestHit, .toprock, .daBlocBoy, .worm, .hatShuffle]
+        case .chill: [.chillSway, .ribSlide, .bodyWave, .lighterSway, .stepTouch, .vocalSway, .slide, .float]
+        case .groove: [.boogalooRoll, .fresno, .dougie, .ribSlide, .grapevine, .toeHeel, .sprinkler, .overheadClap, .cabbagePatch, .twist, .moonwalk, .disco, .shimmy, .bassRoll]
+        case .bass: [.dougie, .twerk, .chestHit, .downLock, .boogalooRoll, .fresno, .kickout, .stomp, .robot, .moonwalk]
+        case .driving: [.houseJack, .runningMan, .downLock, .brightSpin, .fresno, .chestHit, .toprock, .daBlocBoy, .worm, .hatShuffle, .doubleHop, .disco, .finale, .freeze]
         }
     }
 }
@@ -25,6 +25,7 @@ struct MusicDirector {
     private var candidate = MusicMood.chill
     private var candidateAge = 0.0
     private var bass = 0.0, attacks = 0.0, hats = 0.0, energy = 0.0
+    private var snare = 0.0, vocal = 0.0, brightness = 0.0, energyBaseline = 0.0
     private var clock = 0.0
     private var previousHat = 0.0, previousSnare = 0.0
     private var lastHat = -2.0, lastSnare = -2.0
@@ -53,9 +54,14 @@ struct MusicDirector {
         previousSnare = a.snare
         let k = 1 - exp(-dt/1.2)
         bass += (a.bass-bass)*k
+        snare += (a.snare-snare)*k
         hats += (a.hiHat-hats)*k
         energy += (a.level-energy)*k
         attacks += (max(a.onset, a.snare, a.kick)-attacks)*k
+        vocal += (a.vocal-vocal)*k
+        brightness += (a.brightness-brightness)*k
+        let baselineK = 1 - exp(-dt/8.0)
+        energyBaseline += (a.level-energyBaseline)*baselineK
 
         let proposed: MusicMood
         let busyHats = hatRate*interval > 1.45
@@ -77,7 +83,28 @@ struct MusicDirector {
         }
     }
 
-    var phraseBeats: Int { pending != nil ? 2 : (mood == .chill ? 8 : 4) }
+    var phraseBeats: Int { pending != nil ? 2 : (mood == .chill ? 12 : 8) }
+
+    private var dropBoost: Double { max(0, energy - energyBaseline) }
+
+    private func contextBoost(for move: DanceMove, audio: DanceAudio) -> Double {
+        let bright = min(1, max(0, (brightness - 0.55) / 0.35))
+        let vocalFocus = min(1, max(0, (vocal - 0.55) / 0.40))
+        let drop = min(1, max(0, (dropBoost - 0.12) / 0.20))
+        let crisp = min(1, max(0, (min(max(hats, audio.hiHat), max(snare, audio.snare)) - 0.30) / 0.40))
+        let smoothBass = min(1, max(0, (bass - 0.55) / 0.30)) * min(1, max(0, (0.26 - attacks) / 0.10))
+        let quiet = min(1, max(0, (0.30 - energy) / 0.20))
+        switch move {
+        case .disco, .shimmy: return 0.55 * bright
+        case .brightSpin: return 0.18 * bright
+        case .finale, .stomp, .doubleHop: return 0.55 * drop
+        case .vocalSway, .slide, .lighterSway: return 0.35 * vocalFocus
+        case .robot, .freeze: return 0.55 * crisp
+        case .moonwalk, .bassRoll: return 0.55 * smoothBass
+        case .float: return 0.35 * quiet
+        default: return 0
+        }
+    }
 
     mutating func next(after current: DanceMove, audio: DanceAudio) -> DanceMove {
         if let pending {
@@ -91,7 +118,7 @@ struct MusicDirector {
             let repeatCost = recency.map { 0.85 / Double($0 + 1) } ?? 0
             let priority = Double(pool.count - (pool.firstIndex(of: move) ?? pool.count)) * 0.085
             let waiting = selections - (lastSelection[move] ?? 0)
-            return Double(waiting)*0.055 + priority + move.affinity(audio)*0.35 - repeatCost
+            return Double(waiting)*0.055 + priority + move.affinity(audio)*0.35 + contextBoost(for: move, audio: audio) - repeatCost
         }
         let next = pool.filter { $0 != current }.max { score($0) < score($1) } ?? .stepTouch
         // Collect the feet before entering or leaving a low, wide stance from traveling footwork.

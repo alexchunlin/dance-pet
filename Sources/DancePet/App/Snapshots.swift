@@ -49,7 +49,6 @@ enum Snapshots {
                 pet.draw(in: ctx.cgContext, dance: dance)
                 ctx.flushGraphics()
                 NSGraphicsContext.restoreGraphicsState()
-
                 try? rep.representation(using: .png, properties: [:])?.write(to: file)
                 print(file.path)
                 #elseif os(Windows)
@@ -60,6 +59,14 @@ enum Snapshots {
                     pet.draw(in: ctx, dance: dance)
                 }
                 _ = ctx.savePNG(to: file)
+                print(file.path)
+                #elseif os(Linux)
+                guard let ctx = CGContext(data: nil, width: Int(PetCanvas.size.width) * scale,
+                                          height: Int(PetCanvas.size.height) * scale, bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: nil, bitmapInfo: 0) else { continue }
+                ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+                pet.draw(in: ctx, dance: dance)
+                _ = ctx.writePNG(to: file.path)
                 print(file.path)
                 #endif
             }

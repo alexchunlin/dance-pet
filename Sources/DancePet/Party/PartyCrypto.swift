@@ -3,6 +3,8 @@ import Foundation
 import Security
 #elseif os(Windows)
 import CWinPlatform
+#elseif os(Linux)
+import Glibc
 #endif
 
 enum PartyCryptoError: Error, Equatable {
@@ -56,7 +58,7 @@ enum PartyRoomCode {
     }
 }
 
-/// Pure-Swift, zero-dependency, cross-platform cryptographic primitives (macOS & Windows).
+/// Pure-Swift, zero-dependency, cross-platform cryptographic primitives (macOS, Windows & Linux).
 enum PartyCrypto {
     // MARK: - OS CSPRNG
 
@@ -77,6 +79,29 @@ enum PartyCrypto {
             return dpw_random_bytes(base, count)
         }
         guard ok else { throw PartyCryptoError.randomGenerationFailed }
+        return Data(bytes)
+        #elseif os(Linux)
+        var fd: Int32 = -1
+        repeat {
+            fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC)
+        } while fd < 0 && errno == EINTR
+        guard fd >= 0 else { throw PartyCryptoError.randomGenerationFailed }
+        defer { _ = close(fd) }
+        var total = 0
+        while total < count {
+            let (n, readErr) = bytes.withUnsafeMutableBytes { buf -> (Int, Int32) in
+                guard let base = buf.baseAddress else { return (-1, EINVAL) }
+                let got = Glibc.read(fd, base.advanced(by: total), count - total)
+                return (got, got < 0 ? errno : 0)
+            }
+            if n > 0 {
+                total += n
+            } else if n < 0 && readErr == EINTR {
+                continue
+            } else {
+                throw PartyCryptoError.randomGenerationFailed
+            }
+        }
         return Data(bytes)
         #else
         throw PartyCryptoError.randomGenerationFailed

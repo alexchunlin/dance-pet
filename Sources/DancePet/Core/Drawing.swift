@@ -40,8 +40,16 @@ enum Draw {
         text(s, at: p, size: size, color: color, weight: weight)
         #elseif os(Windows)
         g.drawTextCentered(s, at: p, size: size, color: color, weight: weight)
+        #elseif os(Linux)
+        g.showText(s, at: p, size: size, color: color.cgColor, weight: weight)
         #endif
     }
+
+    #if os(Linux)
+    static func text(_ s: String, in g: CGContext, at p: CGPoint, size: CGFloat, color: NSColor, weight: NSFont.Weight = .bold) {
+        g.showText(s, at: p, size: size, color: color.cgColor, weight: weight)
+    }
+    #endif
 }
 
 // MARK: - Pixel art
